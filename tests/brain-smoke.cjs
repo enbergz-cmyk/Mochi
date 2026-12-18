@@ -24,6 +24,7 @@ const flush=()=>new Promise(r=>setImmediate(r));
 const fire=ms=>{const t=timers.find(t=>t.active&&t.ms===ms);assert.ok(t,'timer exists '+ms);t.active=false;t.fn()};
 function send(msg){el('msg').value=msg;run('talk()')}
 (async()=>{
+ run(fs.readFileSync(__dirname+'/../village.js','utf8'));
  const game=scripts.find(s=>s.includes("const key='ankvarld-v1'"));run(game);
  assert.equal(run('s.name'),'Mochi');
  send('Hej!');await flush();assert.equal(run('s.chat.at(-1)[0]'),'Mochi (reservsvar)');
@@ -125,7 +126,7 @@ function send(msg){el('msg').value=msg;run('talk()')}
  assert.equal(idea.action,'reflect');assert.equal(idea.kind,'dream');assert.equal(idea.named,'The Evergreen City');
  run("keepIdea('The Evergreen City','dream','A possible future town','AI');keepIdea('Anya','character','An imaginary friend','AI');render()");
  assert.match(run("facts('Anya')"),/IMAGINED, NOT REAL:.*Anya/);
- assert.match(run("knownIdeaReply('Who is Anya?')"),/not someone I have actually met/);send('Who is Anya?');await flush();assert.match(run('s.chat.at(-1)[1]'),/imagined character/);assert.match(run('s.chat.at(-1)[0]'),/världsfakta/);
+ assert.match(run("knownIdeaReply('Who is Anya?')"),/real rabbit|not someone I have actually met/);send('Who is Anya?');await flush();assert.match(run('s.chat.at(-1)[1]'),/real rabbit|imagined character/);assert.match(run('s.chat.at(-1)[0]'),/världsfakta/);
  run("s.aiAction='garden';applyThought(null,'AI','I wonder what clouds taste like.','imagination')");
  assert.equal(run('s.aiAction'),'garden');
  assert.equal(run("rememberThought('reflect','I wonder what clouds taste like.','AI','imagination')"),false);
@@ -148,7 +149,7 @@ function send(msg){el('msg').value=msg;run('talk()')}
  const hud=el('scene').children.find(e=>e.id==='retroHUD');
  assert.match(hud.textContent,/Poppy/);assert.ok(el('scene').children.find(e=>e.id==='retro').drawCalls.some(c=>c[0]==='drawImage'));
  // The hidden movement engine updates the kitten independently of the visible renderer.
- run("s.activity='Målar i konststudion';for(let i=0;i<180;i++)draw(2000+i*70)");
+ run("s.activity='Målar i konststudion';s.pet.activity='Följer Mochi';for(let i=0;i<180;i++)draw(2000+i*70)");
  assert.ok(run('Math.hypot(catX-px,catZ-pz)<1.8'));
  console.log('PASS software town frame, textured signs/wheel, companion HUD and kitten follow motion');
  // Long gaps after OS suspension use real offline time; catch-up remains bounded.
@@ -202,4 +203,22 @@ function send(msg){el('msg').value=msg;run('talk()')}
 
 
 
+
+ // 13.1: facts, social interactions, world state and models are isolated.
+ assert.ok(run("s.village && MochiVillage.residents(s).length===3"));
+ assert.match(run("knownIdeaReply('Who is Anya?')"),/real rabbit.*separate dream/);
+ run("s.hour=12;s.food=s.water=s.energy=100;s.village.meeting=null;MochiVillage.tick(s,villageEvent);s.aiAction='social'");
+ const beforeMeetings=run('s.village.meetings'),beforeAsk=run('s.village.events.length');
+ run("rememberThought('social','I dream of meeting a dragon.','AI','dream')");
+ assert.equal(run('s.village.events.length'),beforeAsk);
+ run('tick(1,true)');
+ assert.equal(run('s.village.meetings'),beforeMeetings+1);
+ assert.match(run('s.activity'),/Umgås med/);
+ assert.ok(run('s.village.meeting'));
+ assert.ok(run("facts('neighbors',[],true)").includes('Real neighbors:'));
+ assert.ok(run("lifeEnvironment().village.residents.length")===3);
+ run("for(let i=0;i<80;i++)draw(20000+i*70)");
+ assert.equal(run('mochiVillageActors().length'),3);
+ assert.ok(run('mochiVillageActors().every(a=>Number.isFinite(a.x)&&Number.isFinite(a.z))'));
+ console.log('PASS 13.1 simulation, grounded Gemma context and shared character motion');
 })().catch(err=>{console.error(err);process.exit(1)});
