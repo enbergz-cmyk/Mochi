@@ -15,7 +15,7 @@ const document={hidden:false,getElementById:el,createElement:()=>new Element(),a
 let mode='ok',timers=[],requests=[],payloads=[];
 class Worker{
  constructor(){this.dead=false}
- postMessage(m){requests.push(m.task||m.type);payloads.push(m);if(mode==='hang'||mode==='hangDecision'&&m.task==='decision')return; const result=m.type==='load'?true:m.task==='test'?'Hej!':(m.task==='decision'||m.task==='choice')?m.choices[0]:m.task==='voice'?'I love watching the ripples on the pond. It makes me feel peaceful.':'Brush holder';queueMicrotask(()=>!this.dead&&this.onmessage?.({data:{id:m.id,result}}));}
+ postMessage(m){requests.push(m.task||m.type);payloads.push(m);if(mode==='hang'||mode==='hangDecision'&&['thought','decision'].includes(m.task))return; const result=m.type==='load'?true:m.task==='test'?'Hej!':(m.task==='decision'||m.task==='choice')?m.choices[0]:m.task==='voice'?'I love watching the ripples on the pond. It makes me feel peaceful.':m.task==='thought'?'ACTION: reflect\nTHOUGHT: I wonder what the stars look like from my pond.':'Brush holder';queueMicrotask(()=>!this.dead&&this.onmessage?.({data:{id:m.id,result}}));}
  terminate(){this.dead=true;}
 }
 const ctx=vm.createContext({document,localStorage:{getItem:k=>storage.get(k)||null,setItem:(k,v)=>storage.set(k,String(v)),removeItem:k=>storage.delete(k)},console,Worker,setTimeout:(fn,ms)=>{let item={fn,ms,active:true};timers.push(item);return item},clearTimeout:t=>t.active=false,setInterval:()=>{},requestAnimationFrame:()=>{},navigator:{},Math,Date});ctx.window=ctx;
@@ -29,9 +29,9 @@ function send(msg){el('msg').value=msg;run('talk()')}
  send('Hej!');await flush();assert.equal(run('s.chat.at(-1)[0]'),'Mochi (reservsvar)');
  console.log('PASS local chat before load');
  await run('connectAI()');assert.equal(run('aiOn'),true);send('How do you feel today?');await flush();assert.match(run('s.chat.at(-1)[1]'),/It makes me feel peaceful/);assert.equal(run('s.chat.at(-1)[0]'),'Mochi');assert.equal(payloads.at(-1).task,'voice');assert.equal(payloads.at(-1).messages[0].role,'system');assert.equal(payloads.at(-1).messages.at(-1).content,'How do you feel today?');send('Tell me more about it.');await flush();assert.ok(payloads.at(-1).messages.some(m=>m.role==='assistant'&&m.content.includes('ripples')));assert.ok(run('s.dialogue.length')>=2);run("s.memory.push('My favorite color is green.')");send('Remember my favorite color?');await flush();assert.match(payloads.at(-1).messages[0].content,/favorite color is green/);assert.match(payloads.at(-1).messages[0].content,/Mood: calm and curious/);assert.equal(run("cleanConversation('I like the pond.\\nFriend: Tell me more','hello')"),'I like the pond.');
- await run('aiDecision()');assert.ok(['art','work','garden','rest','explore','invent','pet','casino'].includes(run('s.lastThoughtAction')));assert.equal(run('s.reflectionSource'),'AI');
+ await run('aiDecision()');assert.ok(['art','work','garden','rest','explore','invent','pet','casino','reflect','read','music','stargaze','hang'].includes(run('s.lastThoughtAction')));assert.equal(run('s.reflectionSource'),'AI');
  console.log('PASS mock worker model start, chat and independent decision');
- mode='hangDecision';const pending=run('aiDecision()');send('Vad gör du?');assert.equal(run('chatQueue.length'),1);fire(40000);await pending;await flush();
+ mode='hangDecision';const pending=run('aiDecision()');send('Vad gör du?');assert.equal(run('chatQueue.length'),1);fire(60000);await pending;await flush();
  assert.equal(run('brainWorker'),null);assert.equal(run('busy'),false);assert.equal(run('brainPending.size'),0);assert.equal(run('s.reflectionSource'),'simulation');assert.equal(run('s.chat.at(-1)[0]'),'Mochi (reservsvar)');
  console.log('PASS timeout terminates worker, queued chat delivered, fallback thought');
  mode='hang';const loading=run('connectAI()');send('Godnatt');await flush();assert.match(run('s.chat.at(-1)[1]'),/Goodnight/);fire(480000);await loading;assert.equal(run('brainLoading'),false);assert.equal(run('busy'),false);
@@ -68,16 +68,16 @@ function send(msg){el('msg').value=msg;run('talk()')}
  const before=run('s.journal.length');run('migrate();migrate()');assert.equal(run('s.journal.length'),before);assert.equal(run('s.paintings.length'),60);
  run("s.pet.name='Poppy';s.pet.fullness=21;petTick(10);render()");assert.equal(run('s.pet.fullness'),100);assert.equal(JSON.parse(storage.get('ankvarld-v1')).pet.name,'Poppy');
  assert.match(run("facts('cat')"),/Poppy/);assert.match(run("localReply('How is your cat?')"),/Poppy/);
- // Casino is exactly one optional virtual round daily, no use of protected reserve.
- run("s.hour=10;s.money=80;s.food=s.water=s.energy=100;s.pet.fullness=100;s.casino.lastDay=null;s.casino.enabled=true");
+ // Five optional virtual rounds daily; winnings never restore the spending budget.
+ run("s.hour=10;s.money=80;s.food=s.water=s.energy=100;s.pet.fullness=100;s.casino.lastDay=null;s.casino.spentToday=0;s.casino.spentDay=s.day;s.casino.enabled=true");
  assert.equal(run('casinoEligible()'),true);assert.ok(run("rankedActions().includes('casino')"));
  assert.equal(run("rouletteResult(()=>0).net"),-2);
  const red=run("(()=>{let a=[0,.04];return rouletteResult(()=>a.shift())})()");assert.equal(red.number,1);assert.equal(red.win,true);assert.equal(red.net,2);
- const prevMoney=run('s.money');assert.equal(run('playRoulette()'),true);const delta=run('s.money')-prevMoney;assert.ok([-2,2].includes(delta));assert.equal(run('playRoulette()'),false);
+ const prevMoney=run('s.money');assert.equal(run('playRoulette()'),true);const delta=run('s.money')-prevMoney;assert.ok([-2,2].includes(delta));assert.equal(run('casinoSpent()'),2);for(let n=0;n<4;n++){run('s.energy=100');assert.equal(run('playRoulette()'),true)}assert.equal(run('casinoSpent()'),10);assert.equal(run('playRoulette()'),false);run('migrate()');assert.equal(run('casinoSpent()'),10);assert.equal(run('playRoulette()'),false);
  run("s.day++;s.money=31");assert.equal(run('casinoEligible()'),false);assert.equal(run('playRoulette()'),false);
  run("s.money=32;casinoToggle(false)");assert.equal(run('casinoEligible()'),false);assert.equal(run('playRoulette()'),false);
  run("casinoToggle(true);s.hour=10;s.food=s.water=s.energy=100;s.pet.fullness=100;s.aiAction='casino';tick(1,true)");
- assert.equal(run('s.casino.lastDay'),run('s.day'));assert.ok(run('s.money')>=30);assert.match(run('s.activity'),/roulette/);
+ assert.equal(run('s.casino.lastDay'),run('s.day'));assert.equal(run('casinoSpent()'),2);assert.ok(run('s.money')>=30);assert.match(run('s.activity'),/roulette/);
  assert.equal(JSON.parse(storage.get('ankvarld-v1')).casino.lastDay,run('s.day'));
  run("s.day++;s.money=40;s.hour=10;s.food=s.water=s.energy=100;s.pet.fullness=100;casinoToggle(false);s.aiAction='casino';tick(1,true)");
  assert.equal(run('s.casino.lastDay')===run('s.day'),false);
@@ -87,6 +87,30 @@ function send(msg){el('msg').value=msg;run('talk()')}
  assert.equal(town.signs.filter(x=>x.text==='WORKSHOP').length,1);assert.ok(town.signs.some(x=>x.text==='MOON CASINO'));assert.equal(town.wheels.length,1);assert.ok(town.colliders.some(x=>x.open));
  assert.ok(town.boxes.every(x=>Number.isFinite(x.x)&&x.w>0&&x.d>0&&x.h>0));
  console.log('PASS shared original town layout and single workshop');
+ // Free-form creative concept and visual representations, including arbitrary inventions.
+ run("s.nextArt=artConcept('A cat dreaming under purple stars','portrait','#654877 #deb793 #8cb4ad #edba58');paintPicture()");
+ assert.equal(run('s.paintings.at(-1).title'),'A cat dreaming under purple stars');
+ assert.equal(run('s.paintings.at(-1).kind'),'portrait');
+ assert.equal(run('s.paintings.at(-1).source'),'AI');
+ const portrait=run('mochiPaintCanvas(s.paintings.at(-1))');
+ run("s.nextArt=artConcept('Moon islands','dream','#57717d #c28ab1 #c5cca2');paintPicture()");
+ const dream=run('mochiPaintCanvas(s.paintings.at(-1))');
+ assert.notDeepEqual(portrait.drawCalls,dream.drawCalls);
+ run("s.workshop.finished.push({name:'A cat tower',day:s.day},{name:'Invisible poem receiver',day:s.day});s.makerFeatured=s.workshop.finished.length-1");
+ const maker=run("mochiTownLayout(s.built,visibleInventions())");assert.ok(maker.signs.some(x=>x.text==='Invisible poem receiver'));assert.ok(maker.signs.some(x=>x.text==='A cat tower'));assert.ok(maker.boxes.length>run('mochiTownLayout(s.built).boxes.length'));
+ console.log('PASS AI art subjects, distinct painter styles and visible named prototypes');
+ // Returning after a week advances exactly 168 hours once, not again on refresh.
+ run("s.casino.enabled=false;s.last=Date.now()-7*24*3600000;s.clockCarry=0;delete s.aiAction");
+ const startDay=run('s.day'),beforeArt=run('s.artSerial'),beforeInventions=run('s.inventionCount');
+ const now=Date.now();assert.equal(run('advanceClock('+now+',true)'),168);
+ assert.equal(run('s.day'),startDay+7);assert.equal(run('s.returnSummary.hours'),168);
+ assert.equal(run('advanceClock('+now+',true)'),0);assert.equal(run('s.day'),startDay+7);
+ assert.ok(run('s.artSerial')>beforeArt);assert.ok(run('s.inventionCount')>beforeInventions);
+ assert.ok(run('s.pet.fullness')>=0&&run('s.pet.fullness')<=100);
+ assert.ok(run('Object.keys(s.activityCounts).length')>=6);assert.ok(run('s.thoughts.length')<=80);
+ assert.equal(run('advanceClock('+now+'+90000,false)'),0);assert.equal(run('advanceClock('+now+'+180000,false)'),1);assert.equal(run('advanceClock('+now+'+180000,false)'),0);
+ console.log('PASS offline catch-up, varied creative activities, clock remainder and no duplicate elapsed time');
+ run("s.pet.name='Poppy';s.clockCarry=0");
  // Run the real fallback renderer with the shared layout and a mock Canvas.
  const raf=[];ctx.addEventListener=()=>{};ctx.devicePixelRatio=1;ctx.requestAnimationFrame=fn=>{raf.push(fn)};
  run(scripts.find(s=>s.includes("const scene=document.getElementById('scene'),c=document.createElement('canvas')")));
@@ -98,6 +122,14 @@ function send(msg){el('msg').value=msg;run('talk()')}
  run("s.activity='Målar i konststudion';for(let i=0;i<180;i++)draw(2000+i*70)");
  assert.ok(run('Math.hypot(catX-px,catZ-pz)<1.8'));
  console.log('PASS software town frame, textured signs/wheel, companion HUD and kitten follow motion');
+ // Long gaps after OS suspension use real offline time; catch-up remains bounded.
+ const oldDay=run('s.day');run('s.last=Date.now()-365*86400000;s.clockCarry=0');
+ const t0=Date.now();assert.equal(run('advanceClock(Date.now(),false)'),365*24);
+ assert.equal(run('s.day'),oldDay+365);assert.ok(Date.now()-t0<5000);
+ assert.ok(run('s.paintings.length')<=60);assert.ok(run('s.thoughts.length')<=80);
+ assert.ok(run('visibleInventions().length')<=12);assert.ok(run('s.diary.length')<=200);
+ console.log('PASS bounded year-long catch-up in '+(Date.now()-t0)+'ms');
+
 
 
 

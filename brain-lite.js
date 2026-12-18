@@ -1,7 +1,7 @@
 // Mochi 12.5 – bounded English dialogue, one local model, one request at a time.
 const level = new URL(self.location.href).searchParams.get('level') || 'light';
 const models = {light:'HuggingFaceTB/SmolLM2-135M-Instruct', balanced:'HuggingFaceTB/SmolLM2-360M-Instruct', gemma:'onnx-community/gemma-3-270m-it-ONNX'};
-const limits = {decision:8, project:28, diary:60, test:8, chat:48, voice:level==='light'?56:80};
+const limits = {decision:8, thought:level==='light'?72:100, project:28, diary:60, test:8, chat:48, voice:level==='light'?56:80};
 let pipe, LogitsProcessorList, loading, stage='AI-bibliotek', backend='wasm', running=false, lastProgress=0;
 function progress(message, force=false) {
   const now=Date.now();
@@ -42,7 +42,7 @@ async function load() {
 }
 // Decode only new tokens rather than trimming the decoded chat prompt by character count.
 function inputsFor(prompt,messages) {
-  let chat=Array.isArray(messages)&&messages.length>=2&&messages.length<=8?messages.filter(m=>m&&['system','user','assistant'].includes(m.role)&&typeof m.content==='string').map(m=>({role:m.role,content:m.content.slice(0,m.role==='system'?1450:500)})):[{role:'user',content:prompt}];
+  let chat=Array.isArray(messages)&&messages.length>=2&&messages.length<=8?messages.filter(m=>m&&['system','user','assistant'].includes(m.role)&&typeof m.content==='string').map(m=>({role:m.role,content:m.content.slice(0,m.role==='system'?2300:500)})):[{role:'user',content:prompt}];
   if(!chat.length||chat.at(-1).role!=='user')chat=[{role:'user',content:prompt}];
   // Gemma templates do not necessarily accept a separate system role.
   if(level==='gemma'&&chat[0].role==='system'){
@@ -54,7 +54,7 @@ function inputsFor(prompt,messages) {
 }
 async function generateText(prompt,task,messages) {
   const inputs=inputsFor(prompt,messages);
-  const creative=['voice','chat','diary','project'].includes(task);
+  const creative=['voice','chat','diary','project','thought'].includes(task);
   const options=creative?{do_sample:true,temperature:.68,top_p:.92,top_k:32,repetition_penalty:1.12}:{do_sample:false,repetition_penalty:1.08};
   const out=await pipe.model.generate({...inputs,...options,max_new_tokens:limits[task]||28,return_dict_in_generate:false});
 

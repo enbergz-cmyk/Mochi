@@ -1,7 +1,7 @@
 /* Original Mochi town kit: same building footprints and palette in both renderers.
    Coordinates are world units; box y is the bottom elevation. */
 (function(){
-  function layout(built=[]){
+  function layout(built=[],inventions=[]){
     const boxes=[],roofs=[],signs=[],trees=[],colliders=[],wheels=[];
     const b=(x,z,w,d,y,h,color)=>boxes.push({x,z,w,d,y,h,color});
     const sign=(text,x,z,y,w,h,tone='cream')=>signs.push({text,x,z,y,w,h,tone});
@@ -79,7 +79,39 @@
     // Miso's little porch: a cushion and feeding bowl outside the home.
     b(3.83,-5.65,.82,.59,.08,.14,'#889e9a');b(3.83,-5.65,.64,.43,.22,.07,'#d7c6a9');
     b(3.16,-5.65,.34,.34,.08,.1,'#a96e57');b(3.16,-5.65,.23,.23,.18,.035,'#cda36c');
-    for(const p of [[-11.9,-12.1],[-5.3,-13.6],[2.5,-13.9],[10.7,-12.7],[-13.3,-1],[-10,3.8],[-14,9],[12.4,9],[15.2,-2.7],[15,11],[-15,15],[11.3,17.1],[4.4,2.5]])trees.push(p);
+    // Maker's garden: visible, walkable prototypes with their actual saved names.
+    b(13,12.8,8.1,10.7,-.02,.08,'#c6ad90');
+    b(13,12.8,7.85,10.45,.06,.015,'#d7c6a9');
+    b(13,17.4,6.6,.38,.075,.09,'#b49a7e');
+    sign('MAKER GARDEN',13,17.2,2.25,4.1,.42,'green');
+    for(const x of [10.7,15.3])b(x,17.08,.16,.16,.08,2.45,'#80634d');
+    for(let i=0;i<Math.min(12,inventions.length);i++){
+      const f=inventions[i],x=10.3+i%4*1.8,z=9.5+Math.floor(i/4)*2.65,kind=String(f.name).toLowerCase();
+      const colors=['#7b9f95','#b47e62','#8b8da9','#c9aa72'],col=colors[i%4],metal='#687b79',wood='#81614b',gold='#d9b670';
+      b(x,z,1.35,1.2,.08,.42,'#a48b72');b(x,z,1.48,1.32,.5,.1,'#eee0c2');colliders.push({x,z,w:1.48,depth:1.32});
+      const part=(ox,oz,w,d,y,h,color)=>b(x+ox,z+oz,w,d,.60+y,h,color);
+      if(/water|vatten|fountain|rainwater|regn/.test(kind)){
+        part(0,0,.68,.6,0,.46,col);part(.48,0,.45,.17,.23,.16,metal);part(.7,0,.12,.17,.12,.29,metal);part(-.43,0,.08,.24,.1,.48,metal);part(-.29,0,.34,.15,.46,.09,metal);part(0,0,.48,.44,.46,.08,'#a3ced0')
+      }else if(/lamp|solar|lantern|ljus|solcell/.test(kind)){
+        part(0,0,.55,.55,0,.12,wood);part(0,0,.11,.11,.12,.83,metal);part(0,0,.48,.4,.92,.35,'#f7d894');part(0,0,.68,.59,1.27,.09,metal);for(let k=-1;k<=1;k++)part(k*.17,0,.14,.42,1.36,.06,'#526f8d')
+      }else if(/weather|väder|frost|telescope|clock|klock|vind|wind/.test(kind)){
+        part(0,0,.6,.47,0,.15,wood);part(0,0,.12,.12,.15,.83,metal);part(0,0,.65,.14,.84,.13,metal);part(-.33,0,.22,.21,.76,.25,col);part(.33,0,.22,.21,.76,.25,gold);part(0,0,.24,.22,1.02,.29,col);part(.06,.13,.35,.08,.40,.34,'#eee1bc')
+      }else if(/bird|fågel|seed|frö|feeder|shelf|hyll|book|brush|pensel/.test(kind)){
+        for(const q of [-1,1])part(q*.38,0,.11,.52,0,.94,wood);
+        for(let j=0;j<3;j++){part(0,0,.85,.58,j*.37,.10,col);for(let k=-1;k<=1;k++)part(k*.21,0,.16,.23,j*.37+.1,.18,['#a6bd83','#dbb675','#9e8593'][(j+k+4)%3])}
+        part(0,0,.96,.66,1.04,.1,wood)
+      }else if(/cat|miso|tower|katt|garden|flower|plant|blom/.test(kind)){
+        part(0,0,.76,.68,0,.14,wood);part(-.25,0,.16,.16,.14,.67,metal);part(.26,.08,.16,.16,.14,.94,metal);part(-.25,0,.49,.5,.78,.12,gold);part(.26,.08,.49,.5,1.06,.12,col);part(.26,.08,.32,.33,1.18,.18,'#8cad79')
+      }else{
+        // Arbitrary inventions get their own stable miniature prototype, not executable generated code.
+        let hash=0;for(const ch of kind)hash=(Math.imul(hash,31)+ch.charCodeAt(0))>>>0;
+        part(0,0,.73,.60,0,.28,col);part(0,0,.51,.44,.28,.26,wood);
+        for(let k=0;k<3;k++){const ox=(k-1)*.23,h=.18+((hash>>>(k*3))&7)*.07;part(ox,0,.15,.17,.54,h,[metal,gold,col][k]);part(ox,.23,.14,.1,.11,.10,[gold,'#a4bea3',metal][k])}
+        part(0,-.24,.48,.13,.54,.42,'#83a9b0')
+      }
+      sign(f.name,x,z+.69,.44,1.52,.24,'cream')
+    }
+    for(const p of [[-11.9,-12.1],[-5.3,-13.6],[2.5,-13.9],[10.7,-12.7],[-13.3,-1],[-10,3.8],[-14,9],[15.2,-2.7],[-15,15],[4.4,2.5]])trees.push(p);
     return {boxes,roofs,signs,trees,colliders,wheels};
   }
   window.mochiTownLayout=layout;
