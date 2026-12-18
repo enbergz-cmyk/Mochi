@@ -1,8 +1,8 @@
 // Mochi 12.4 – one local model, one request at a time.
 const level = new URL(self.location.href).searchParams.get('level') || 'light';
 const models = {light:'HuggingFaceTB/SmolLM2-135M-Instruct', balanced:'HuggingFaceTB/SmolLM2-360M-Instruct', gemma:'onnx-community/gemma-3-270m-it-ONNX'};
-const limits = {decision:8, project:28, diary:48, test:12, chat:48, voice:36};
-let pipe, loading, stage='AI-bibliotek', backend='wasm', running=false, lastProgress=0;
+const limits = {decision:8, project:28, diary:48, test:8, chat:40, voice:28};
+let pipe, LogitsProcessorList, loading, stage='AI-bibliotek', backend='wasm', running=false, lastProgress=0;
 function progress(message, force=false) {
   const now=Date.now();
   if (force || now-lastProgress>800) { lastProgress=now; self.postMessage({progress:message}); }
@@ -13,7 +13,8 @@ async function load() {
   loading=(async()=>{
     progress('Startar AI-motorn…',true);
     stage='AI-bibliotek';
-    const {pipeline,env}=await import('https://cdn.jsdelivr.net/npm/@huggingface/transformers@'+(level==='gemma'?'4.3.2':'3.7.2'));
+    const tf=await import('https://cdn.jsdelivr.net/npm/@huggingface/transformers@'+(level==='gemma'?'4.3.2':'3.7.2'));
+    const {pipeline,env}=tf;LogitsProcessorList=tf.LogitsProcessorList;
     env.allowLocalModels=false;
     env.useBrowserCache=level!=='gemma';
     if(env.backends?.onnx?.wasm) env.backends.onnx.wasm.numThreads=1;
@@ -34,8 +35,50 @@ async function load() {
   })();
   try { await loading; } finally { loading=null; }
 }
+// Decode only new tokens rather than trimming the decoded chat prompt by character count.
+function inputsFor(prompt) {
+  const formatted=pipe.tokenizer.apply_chat_template([{role:'user',content:prompt}],{tokenize:false,add_generation_prompt:true});
+  return pipe.tokenizer(formatted,{add_special_tokens:false});
+}
+async function generateText(prompt,task) {
+  const inputs=inputsFor(prompt);
+  const out=await pipe.model.generate({...inputs,max_new_tokens:limits[task]||28,do_sample:false,repetition_penalty:1.08,return_dict_in_generate:false});
+  const generated=Array.from(out.data.slice(inputs.input_ids.dims.at(-1)));
+  if(!generated.length) throw Error('Tomt svar');
+  return pipe.tokenizer.decode(generated,{skip_special_tokens:true}).trim();
+}
+// Constrain a single generated token to the available choices. The model still ranks them,
+// but a free-form sentence, invented action or repeated list cannot break the world.
+async function generateDecision(prompt,choices) {
+  if(!Array.isArray(choices)||choices.length<2||choices.length>6||!LogitsProcessorList)throw Error('Ogiltiga beslutsalternativ');
+  const ids=new Map();
+  for(let i=0;i<choices.length;i++){
+    const letter=String.fromCharCode(65+i);
+    for(const text of [letter,' '+letter]){
+      const tokens=pipe.tokenizer.encode(text,{add_special_tokens:false});
+      if(tokens.length===1)ids.set(Number(tokens[0]),choices[i]);
+    }
+  }
+  if(new Set(ids.values()).size!==choices.length)throw Error('Beslutets bokstäver kan inte kodas');
+  const processors=new LogitsProcessorList();
+  processors.push((inputIds,logits)=>{
+    for(let i=0;i<inputIds.length;i++){
+      const data=logits[i].data;
+      const allowed=[...ids.keys()].filter(id=>id>=0&&id<data.length);
+      const scores=allowed.map(id=>data[id]);
+      data.fill(-Infinity);
+      allowed.forEach((id,j)=>{data[id]=scores[j]});
+    }
+    return logits;
+  });
+  const inputs=inputsFor(prompt);
+  const out=await pipe.model.generate({...inputs,max_new_tokens:1,min_new_tokens:1,do_sample:false,forced_eos_token_id:null,forced_bos_token_id:null,logits_processor:processors,return_dict_in_generate:false});
+  const action=ids.get(Number(out.data.at(-1)));
+  if(!action)throw Error('Beslutet gav inget giltigt alternativ');
+  return action;
+}
 self.onmessage=async e=>{
-  const {id,type,prompt,task}=e.data||{};
+  const {id,type,prompt,task,choices}=e.data||{};
   if(running){self.postMessage({id,error:'AI-motorn är redan upptagen'});return;}
   running=true;
   try {
@@ -43,14 +86,15 @@ self.onmessage=async e=>{
     if(type==='load'){self.postMessage({id,result:true});return;}
     if(type!=='generate'||typeof prompt!=='string'||!prompt.trim())throw Error('Ogiltig förfrågan');
     stage='textgenerering';
-    const out=await pipe([{role:'user',content:prompt.slice(0,2000)}],{
-      max_new_tokens:limits[task]||36, do_sample:false, return_full_text:false,
-      repetition_penalty:1.08
-    });
-    let result=out?.[0]?.generated_text;
-    if(Array.isArray(result)) result=result.at(-1)?.content;
+    let result;
+    if(task==='decision'){
+      // If constrained selection isn't supported by an experimental backend,
+      // return free text for the controller to validate rather than disabling the model.
+      try{result=await generateDecision(prompt.slice(0,1200),choices)}
+      catch(err){result=await generateText(prompt.slice(0,1200),'decision')}
+    }else result=await generateText(prompt.slice(0,1600),task);
     if(typeof result!=='string'||!result.trim()) throw Error('Tomt svar');
     self.postMessage({id,result:result.trim()});
-  } catch(e) { self.postMessage({id,error:stage+' ('+backend+'): '+String(e?.message||e)}); }
+  } catch(e) { self.postMessage({id,error:stage+' ('+backend+'): '+String(e?.message||e),recoverable:/Tomt svar|Ogiltig förfrågan/.test(String(e?.message||e))}); }
   finally { running=false; }
 };
