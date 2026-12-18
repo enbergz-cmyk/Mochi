@@ -1,7 +1,7 @@
-// Mochi 12.4 – one local model, one request at a time.
+// Mochi 12.5 – bounded English dialogue, one local model, one request at a time.
 const level = new URL(self.location.href).searchParams.get('level') || 'light';
 const models = {light:'HuggingFaceTB/SmolLM2-135M-Instruct', balanced:'HuggingFaceTB/SmolLM2-360M-Instruct', gemma:'onnx-community/gemma-3-270m-it-ONNX'};
-const limits = {decision:8, project:28, diary:48, test:8, chat:40, voice:28};
+const limits = {decision:8, project:28, diary:60, test:8, chat:48, voice:level==='light'?56:80};
 let pipe, LogitsProcessorList, loading, stage='AI-bibliotek', backend='wasm', running=false, lastProgress=0;
 function progress(message, force=false) {
   const now=Date.now();
@@ -41,13 +41,23 @@ async function load() {
   try { await loading; } finally { loading=null; }
 }
 // Decode only new tokens rather than trimming the decoded chat prompt by character count.
-function inputsFor(prompt) {
-  const formatted=pipe.tokenizer.apply_chat_template([{role:'user',content:prompt}],{tokenize:false,add_generation_prompt:true});
+function inputsFor(prompt,messages) {
+  let chat=Array.isArray(messages)&&messages.length>=2&&messages.length<=8?messages.filter(m=>m&&['system','user','assistant'].includes(m.role)&&typeof m.content==='string').map(m=>({role:m.role,content:m.content.slice(0,m.role==='system'?1450:500)})):[{role:'user',content:prompt}];
+  if(!chat.length||chat.at(-1).role!=='user')chat=[{role:'user',content:prompt}];
+  // Gemma templates do not necessarily accept a separate system role.
+  if(level==='gemma'&&chat[0].role==='system'){
+    let system=chat.shift().content;
+    if(chat[0]?.role==='user')chat[0].content=system+'\n\nFriend: '+chat[0].content;
+  }
+  const formatted=pipe.tokenizer.apply_chat_template(chat,{tokenize:false,add_generation_prompt:true});
   return pipe.tokenizer(formatted,{add_special_tokens:false});
 }
-async function generateText(prompt,task) {
-  const inputs=inputsFor(prompt);
-  const out=await pipe.model.generate({...inputs,max_new_tokens:limits[task]||28,do_sample:false,repetition_penalty:1.08,return_dict_in_generate:false});
+async function generateText(prompt,task,messages) {
+  const inputs=inputsFor(prompt,messages);
+  const creative=['voice','chat','diary','project'].includes(task);
+  const options=creative?{do_sample:true,temperature:.68,top_p:.92,top_k:32,repetition_penalty:1.12}:{do_sample:false,repetition_penalty:1.08};
+  const out=await pipe.model.generate({...inputs,...options,max_new_tokens:limits[task]||28,return_dict_in_generate:false});
+
   const generated=Array.from(out.data.slice(inputs.input_ids.dims.at(-1)));
   if(!generated.length) throw Error('Tomt svar');
   return pipe.tokenizer.decode(generated,{skip_special_tokens:true}).trim();
@@ -83,7 +93,7 @@ async function generateDecision(prompt,choices) {
   return action;
 }
 self.onmessage=async e=>{
-  const {id,type,prompt,task,choices}=e.data||{};
+  const {id,type,prompt,task,choices,messages}=e.data||{};
   if(running){self.postMessage({id,error:'AI-motorn är redan upptagen'});return;}
   running=true;
   try {
@@ -97,7 +107,7 @@ self.onmessage=async e=>{
       // return free text for the controller to validate rather than disabling the model.
       try{result=await generateDecision(prompt.slice(0,1200),choices)}
       catch(err){result=await generateText(prompt.slice(0,1200),'decision')}
-    }else result=await generateText(prompt.slice(0,1600),task);
+    }else result=await generateText(prompt.slice(0,1600),task,messages);
     if(typeof result!=='string'||!result.trim()) throw Error('Tomt svar');
     self.postMessage({id,result:result.trim()});
   } catch(e) { self.postMessage({id,error:stage+' ('+backend+'): '+String(e?.message||e),recoverable:/Tomt svar|Ogiltig förfrågan/.test(String(e?.message||e))}); }
