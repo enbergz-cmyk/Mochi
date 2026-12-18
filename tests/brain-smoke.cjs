@@ -29,7 +29,7 @@ function send(msg){el('msg').value=msg;run('talk()')}
  send('Hej!');await flush();assert.equal(run('s.chat.at(-1)[0]'),'Mochi (reservsvar)');
  console.log('PASS local chat before load');
  await run('connectAI()');assert.equal(run('aiOn'),true);send('How do you feel today?');await flush();assert.match(run('s.chat.at(-1)[1]'),/It makes me feel peaceful/);assert.equal(run('s.chat.at(-1)[0]'),'Mochi');assert.equal(payloads.at(-1).task,'voice');assert.equal(payloads.at(-1).messages[0].role,'system');assert.equal(payloads.at(-1).messages.at(-1).content,'How do you feel today?');send('Tell me more about it.');await flush();assert.ok(payloads.at(-1).messages.some(m=>m.role==='assistant'&&m.content.includes('ripples')));assert.ok(run('s.dialogue.length')>=2);run("s.memory.push('My favorite color is green.')");send('Remember my favorite color?');await flush();assert.match(payloads.at(-1).messages[0].content,/favorite color is green/);assert.match(payloads.at(-1).messages[0].content,/Mood: calm and curious/);assert.equal(run("cleanConversation('I like the pond.\\nFriend: Tell me more','hello')"),'I like the pond.');
- await run('aiDecision()');assert.ok(['art','work','garden','rest','explore','invent'].includes(run('s.lastThoughtAction')));assert.equal(run('s.reflectionSource'),'AI');
+ await run('aiDecision()');assert.ok(['art','work','garden','rest','explore','invent','pet','casino'].includes(run('s.lastThoughtAction')));assert.equal(run('s.reflectionSource'),'AI');
  console.log('PASS mock worker model start, chat and independent decision');
  mode='hangDecision';const pending=run('aiDecision()');send('Vad gör du?');assert.equal(run('chatQueue.length'),1);fire(40000);await pending;await flush();
  assert.equal(run('brainWorker'),null);assert.equal(run('busy'),false);assert.equal(run('brainPending.size'),0);assert.equal(run('s.reflectionSource'),'simulation');assert.equal(run('s.chat.at(-1)[0]'),'Mochi (reservsvar)');
@@ -62,5 +62,43 @@ function send(msg){el('msg').value=msg;run('talk()')}
  assert.equal(run('mochiArtFrames().length'),8);
  assert.equal(run('mochiArtFrames()[0].p.id'),id);
  console.log('PASS art migration, autonomous hanging, featured painting persistence, capped rotation, deterministic exhibition canvas');
+ // Legacy saves receive a companion once, without affecting money, art or projects.
+ run("delete s.pet;delete s.casino;s.money=53;s.wood=8;migrate();");
+ assert.equal(run("s.pet.name"),'Miso');assert.equal(run('s.money'),53);assert.equal(run('s.wood'),8);assert.equal(run('s.casino.enabled'),true);
+ const before=run('s.journal.length');run('migrate();migrate()');assert.equal(run('s.journal.length'),before);assert.equal(run('s.paintings.length'),60);
+ run("s.pet.name='Poppy';s.pet.fullness=21;petTick(10);render()");assert.equal(run('s.pet.fullness'),100);assert.equal(JSON.parse(storage.get('ankvarld-v1')).pet.name,'Poppy');
+ assert.match(run("facts('cat')"),/Poppy/);assert.match(run("localReply('How is your cat?')"),/Poppy/);
+ // Casino is exactly one optional virtual round daily, no use of protected reserve.
+ run("s.hour=10;s.money=80;s.food=s.water=s.energy=100;s.pet.fullness=100;s.casino.lastDay=null;s.casino.enabled=true");
+ assert.equal(run('casinoEligible()'),true);assert.ok(run("rankedActions().includes('casino')"));
+ assert.equal(run("rouletteResult(()=>0).net"),-2);
+ const red=run("(()=>{let a=[0,.04];return rouletteResult(()=>a.shift())})()");assert.equal(red.number,1);assert.equal(red.win,true);assert.equal(red.net,2);
+ const prevMoney=run('s.money');assert.equal(run('playRoulette()'),true);const delta=run('s.money')-prevMoney;assert.ok([-2,2].includes(delta));assert.equal(run('playRoulette()'),false);
+ run("s.day++;s.money=31");assert.equal(run('casinoEligible()'),false);assert.equal(run('playRoulette()'),false);
+ run("s.money=32;casinoToggle(false)");assert.equal(run('casinoEligible()'),false);assert.equal(run('playRoulette()'),false);
+ run("casinoToggle(true);s.hour=10;s.food=s.water=s.energy=100;s.pet.fullness=100;s.aiAction='casino';tick(1,true)");
+ assert.equal(run('s.casino.lastDay'),run('s.day'));assert.ok(run('s.money')>=30);assert.match(run('s.activity'),/roulette/);
+ assert.equal(JSON.parse(storage.get('ankvarld-v1')).casino.lastDay,run('s.day'));
+ run("s.day++;s.money=40;s.hour=10;s.food=s.water=s.energy=100;s.pet.fullness=100;casinoToggle(false);s.aiAction='casino';tick(1,true)");
+ assert.equal(run('s.casino.lastDay')===run('s.day'),false);
+ console.log('PASS cat migration, food/rest, memory, roulette probability and daily/spending/disable limits');
+ run(fs.readFileSync(__dirname+'/../town.js','utf8'));
+ const town=run("mochiTownLayout(['Verkstad','Konststudio','Bibliotek','Stuga','Trädgård'])");
+ assert.equal(town.signs.filter(x=>x.text==='WORKSHOP').length,1);assert.ok(town.signs.some(x=>x.text==='MOON CASINO'));assert.equal(town.wheels.length,1);assert.ok(town.colliders.some(x=>x.open));
+ assert.ok(town.boxes.every(x=>Number.isFinite(x.x)&&x.w>0&&x.d>0&&x.h>0));
+ console.log('PASS shared original town layout and single workshop');
+ // Run the real fallback renderer with the shared layout and a mock Canvas.
+ const raf=[];ctx.addEventListener=()=>{};ctx.devicePixelRatio=1;ctx.requestAnimationFrame=fn=>{raf.push(fn)};
+ run(scripts.find(s=>s.includes("const scene=document.getElementById('scene'),c=document.createElement('canvas')")));
+ assert.equal(raf.length,1);const frame=raf.shift();frame(1000);
+ assert.equal(raf.length,1);run("mochiVisitPlace(7.8,-1.9)");raf.shift()(1040);
+ const hud=el('scene').children.find(e=>e.id==='retroHUD');
+ assert.match(hud.textContent,/Poppy/);assert.ok(el('scene').children.find(e=>e.id==='retro').drawCalls.some(c=>c[0]==='drawImage'));
+ // The hidden movement engine updates the kitten independently of the visible renderer.
+ run("s.activity='Målar i konststudion';for(let i=0;i<180;i++)draw(2000+i*70)");
+ assert.ok(run('Math.hypot(catX-px,catZ-pz)<1.8'));
+ console.log('PASS software town frame, textured signs/wheel, companion HUD and kitten follow motion');
+
+
 
 })().catch(err=>{console.error(err);process.exit(1)});
