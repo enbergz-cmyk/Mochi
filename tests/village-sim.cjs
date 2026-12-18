@@ -2,7 +2,7 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs'),vm=require('node:vm');
 const context=vm.createContext({console,Math});context.window=context;
 vm.runInContext(fs.readFileSync(__dirname+'/../village.js','utf8'),context);
-vm.runInContext(fs.readFileSync(__dirname+'/../town.js','utf8'),context);
+vm.runInContext(fs.readFileSync(__dirname+'/../districts.js','utf8'),context);vm.runInContext(fs.readFileSync(__dirname+'/../town.js','utf8'),context);
 const M=context.MochiVillage, state={day:12,hour:8,personality:{curiosity:75,courage:60},life:{daily:{weather:'clear'}}};
 let events=[];const emit=e=>events.push(e);const go=(day,hour)=>{state.day=day;state.hour=hour;M.tick(state,emit)};
 M.migrate(state,emit);assert.deepEqual(Array.from(M.residents(state),x=>x.id),['otis']);

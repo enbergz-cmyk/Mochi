@@ -1,6 +1,6 @@
 const assert=require('node:assert/strict'),fs=require('fs'),vm=require('vm');
 const ctx=vm.createContext({console,Math});ctx.window=ctx;
-for(const f of ['music','market','village','town'])vm.runInContext(fs.readFileSync(__dirname+'/../'+f+'.js','utf8'),ctx);
+for(const f of ['music','market','village','districts','town'])vm.runInContext(fs.readFileSync(__dirname+'/../'+f+'.js','utf8'),ctx);
 const M=ctx.MochiMusic,B=ctx.MochiMarket,V=ctx.MochiVillage;
 const s={day:8,hour:10,money:52,wood:8,life:{seed:99,daily:{weather:'rain'}},personality:{mood:5},paintings:[{id:'p1',title:'Pond colors'}]};
 const events=[];let emit=e=>events.push(e);V.migrate(s);M.state(s);B.state(s);assert.equal(s.money,52);assert.equal(s.wood,8);

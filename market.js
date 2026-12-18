@@ -40,7 +40,7 @@
     const ids=clients(s);if(!ids.length)return null;
     const id=ids[Math.floor(random()*ids.length)],items=m.stock.filter(i=>i.price<=m.budgets[id]).sort((a,b)=>pref[id].indexOf(a.kind)-pref[id].indexOf(b.kind));const item=items[0];if(!item)return null;
     m.budgets[id]-=item.price;s.money+=item.price;m.revenue+=item.price;m.sold++;m.stock=m.stock.filter(i=>i.id!==item.id);
-    m.customer={id,at:slot(s),title:item.title};const n=s.village.residents[id];n.loc=[-3.2,9.75];n.activity='visiting Mochi’s shop';n.activitySv='Handlar hos Mochi';
+    m.customer={id,at:slot(s),title:item.title};const n=s.village.residents[id];n.loc=[24,-3.65];n.activity='visiting Mochi’s shop';n.activitySv='Handlar hos Mochi';
     log(s,'sale',names[id]+' köpte '+item.title+' för '+item.price+' ankmynt',names[id]+' bought '+item.title+' for '+item.price+' duck coins.',emit,item.price);
     return 'Säljer en vara till '+names[id]
   }

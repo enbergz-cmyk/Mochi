@@ -25,7 +25,7 @@ const fire=ms=>{const t=timers.find(t=>t.active&&t.ms===ms);assert.ok(t,'timer e
 function send(msg){el('msg').value=msg;run('talk()')}
 (async()=>{
  run(fs.readFileSync(__dirname+'/../village.js','utf8'));
- run(fs.readFileSync(__dirname+'/../music.js','utf8'));run(fs.readFileSync(__dirname+'/../market.js','utf8'));
+ run(fs.readFileSync(__dirname+'/../music.js','utf8'));run(fs.readFileSync(__dirname+'/../market.js','utf8'));run(fs.readFileSync(__dirname+'/../districts.js','utf8'));
  const game=scripts.find(s=>s.includes("const key='ankvarld-v1'"));run(game);
  assert.equal(run('s.name'),'Mochi');
  send('Hej!');await flush();assert.equal(run('s.chat.at(-1)[0]'),'Mochi (reservsvar)');
@@ -235,5 +235,16 @@ function send(msg){el('msg').value=msg;run('talk()')}
  assert.ok(run("lifeEnvironment().market.open"));assert.ok(run("mochiTownLayout(s.built,visibleInventions(),lifeEnvironment()).signs.some(x=>x.text==='MOCHI MUSIC')"));
  assert.equal(JSON.parse(storage.get('ankvarld-v1')).market.sold,1);
  console.log('PASS 13.2 actual clock creates track, grounds chat, opens shop, stocks and sells, saves and renders');
+ // 13.3: new districts are factual destinations, camera navigation alone never marks one visited.
+ run("s.districts=null;s.hour=11;s.energy=s.food=s.water=100;s.aiAction='outing';tick(1,true)");
+ assert.equal(run('districtCount()'),1);assert.match(run('s.activity'),/Besöker/);assert.ok(run('districtState().events.at(-1).first'));
+ assert.ok(run("s.life.daily.events.some(e=>e.startsWith('Upptäckte'))"));
+ const n=run('districtCount()');run("visitDistrict('museum')");assert.equal(run('districtCount()'),n);
+ assert.match(run("districtFacts('new places',false)"),/5|Willow Woods/);
+ assert.equal(JSON.parse(storage.get('ankvarld-v1')).districts.total,1);
+ const expanded=run('mochiTownLayout(s.built,visibleInventions(),lifeEnvironment())');assert.ok(expanded.signs.some(x=>x.text==='MOCHI SHOP'&&x.x===24));assert.ok(expanded.artworks.length);
+ run("mochiVisitPlace(24,.2)");raf.shift()(41000);assert.ok(el('scene').children.find(e=>e.id==='retro').drawCalls.length>0);
+ console.log('PASS 13.3 actual autonomous visit, camera isolation, grounded history, shared museum and market rendering');
+
 
 })().catch(err=>{console.error(err);process.exit(1)});

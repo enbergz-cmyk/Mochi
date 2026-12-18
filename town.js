@@ -190,23 +190,12 @@
     for(let i=0;i<7;i++)b(-13.72+i*.21,12.19,.075,.16,1.155,.05,'#49444b');
     b(-13.1,12.98,.65,.38,.24,.43,'#a27e61');b(-13.1,12.98,.76,.45,.67,.10,'#c69c90');
     sign('MOCHI MUSIC',-13.1,14.01,2.28,2.52,.35,'cream');flowerPot(-14.65,14.1,'#c7a19e');
-    // Real shop stock becomes little visible goods on the counter; no shop until opened.
-    if(environment.market?.open){
-      b(-3.2,8.35,3.0,2.5,0,.11,'#c3ac91');b(-3.2,8.35,2.8,2.2,.11,.08,'#e1ceb2');
-      for(const dx of [-1.24,1.24])for(const dz of [-.95,.95])b(-3.2+dx,8.35+dz,.14,.14,.18,2.08,'#815e49');
-      b(-3.2,8.35,3.0,2.45,2.16,.14,'#819e90');for(let i=0;i<6;i++)b(-4.45+i*.5,9.43,.48,.42,2.08,.12,i%2?'#f3d9ac':'#8ca799');
-      sign('MOCHI SHOP',-3.2,9.68,1.93,2.44,.36,'green');
-      b(-3.2,8.95,2.6,.6,.18,.77,'#aa7958');b(-3.2,8.95,2.7,.67,.95,.1,'#ddbf9c');
-      for(let i=0;i<Math.min(6,environment.market.stock.length);i++){const kind=environment.market.stock[i],x=-4.23+i*.41;
-        if(kind==='print'){b(x,8.95,.30,.11,1.05,.34,'#805b48');b(x,9.014,.23,.02,1.11,.22,'#92a7a5')}
-        else if(kind==='record'){b(x,8.95,.29,.12,1.05,.29,'#49494f');b(x,9.017,.1,.02,1.14,.1,'#d6bd8b')}
-        else {b(x,8.95,.23,.23,1.05,.25,'#dcb37c');b(x,8.95,.15,.15,1.30,.09,'#b78658')}
-      }
-    }
+    const artworks=[];
+    window.MochiDistricts.geometry({b,sign,bench,flowerPot,lantern,roofs,trees,colliders,artworks,environment});
     if(environment.season==='winter'){
       for(const r of roofs){b(r.x,r.z,r.w*.94,r.d*.95,r.y-.015,.06,'#d7e5df')}
     }
-    return {boxes,roofs,signs,trees,colliders,wheels};
+    return {boxes,roofs,signs,trees,colliders,wheels,artworks};
   }
   window.mochiDuckAnatomy=()=>{
     const parts=[],add=(x,y,z,rx,ry,rz,color,detail='body')=>parts.push({x,y,z,rx,ry,rz,color,detail});
