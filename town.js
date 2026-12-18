@@ -83,8 +83,8 @@
     b(13,12.8,8.1,10.7,-.02,.08,'#c6ad90');
     b(13,12.8,7.85,10.45,.06,.015,'#d7c6a9');
     b(13,17.4,6.6,.38,.075,.09,'#b49a7e');
-    sign('MAKER GARDEN',13,17.2,2.25,4.1,.42,'green');
-    for(const x of [10.7,15.3])b(x,17.08,.16,.16,.08,2.45,'#80634d');
+    sign('MAKER GARDEN',13,8.0,2.25,4.1,.42,'green');
+    for(const x of [10.7,15.3])b(x,7.88,.16,.16,.08,2.45,'#80634d');
     for(let i=0;i<Math.min(12,inventions.length);i++){
       const f=inventions[i],x=10.3+i%4*1.8,z=9.5+Math.floor(i/4)*2.65,kind=String(f.name).toLowerCase();
       const colors=['#7b9f95','#b47e62','#8b8da9','#c9aa72'],col=colors[i%4],metal='#687b79',wood='#81614b',gold='#d9b670';
@@ -109,11 +109,31 @@
         for(let k=0;k<3;k++){const ox=(k-1)*.23,h=.18+((hash>>>(k*3))&7)*.07;part(ox,0,.15,.17,.54,h,[metal,gold,col][k]);part(ox,.23,.14,.1,.11,.10,[gold,'#a4bea3',metal][k])}
         part(0,-.24,.48,.13,.54,.42,'#83a9b0')
       }
-      sign(f.name,x,z+.69,.44,1.52,.24,'cream')
+      sign(f.name,x,z+.69,.85,1.52,.24,'cream')
     }
     for(const p of [[-11.9,-12.1],[-5.3,-13.6],[2.5,-13.9],[10.7,-12.7],[-13.3,-1],[-10,3.8],[-14,9],[15.2,-2.7],[-15,15],[4.4,2.5]])trees.push(p);
     return {boxes,roofs,signs,trees,colliders,wheels};
   }
+  window.mochiDuckAnatomy=()=>{
+    const parts=[],add=(x,y,z,rx,ry,rz,color,detail='body')=>parts.push({x,y,z,rx,ry,rz,color,detail});
+    // A small buff domestic duck: long body, soft breast, neck, layered feathers and a flattened bill.
+    add(0,.39,-.06,.34,.29,.51,'#e5d2af');add(0,.51,.22,.295,.30,.275,'#f1e4c9');
+    add(0,.46,-.43,.235,.13,.30,'#ceb798','tail');add(0,.54,-.48,.14,.085,.23,'#f3e7d2','tail');
+    add(0,.69,.22,.17,.285,.18,'#f2e7d0');add(0,.87,.29,.205,.211,.22,'#f7e9ca','head');add(0,.80,.36,.15,.14,.16,'#eee0c2','head');
+    add(0,.822,.51,.113,.057,.207,'#d68d48','bill');add(0,.784,.53,.105,.032,.18,'#b9753e','bill');
+    add(0,.832,.65,.106,.041,.08,'#dda35e','bill');
+    for(const q of [-1,1]){
+      add(q*.175,.915,.36,.035,.041,.03,'#292b2a','eye');
+      add(q*.195,.929,.372,.012,.013,.011,'#f8f3df','eye');
+      add(q*.047,.865,.565,.014,.008,.018,'#805b43','bill');
+      add(q*.285,.405,-.075,.095,.135,.36,'#c7af8c','wing');
+      add(q*.305,.465,-.11,.084,.093,.30,'#e1cba5','wing');
+      for(let j=0;j<3;j++)add(q*(.306-j*.012),.435-j*.040,-.20-j*.065,.075,.047,.175-j*.013,['#ead8ba','#d1bc98','#c5ad89'][j],'wing');
+      add(q*.23,.525,.02,.104,.075,.18,'#edddc0','wing');
+    }
+    const foot=[[-.055,0,-.045],[.055,0,-.045],[.137,0,.19],[.04,0,.255],[0,0,.205],[-.045,0,.255],[-.137,0,.19]];
+    return {parts,foot}
+  };
   window.mochiTownLayout=layout;
   window.mochiTownSign=(s)=>{
     const c=document.createElement('canvas');c.width=320;c.height=64;const g=c.getContext('2d');

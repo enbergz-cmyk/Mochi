@@ -15,7 +15,7 @@ const document={hidden:false,getElementById:el,createElement:()=>new Element(),a
 let mode='ok',timers=[],requests=[],payloads=[];
 class Worker{
  constructor(){this.dead=false}
- postMessage(m){requests.push(m.task||m.type);payloads.push(m);if(mode==='hang'||mode==='hangDecision'&&['thought','decision'].includes(m.task))return; const result=m.type==='load'?true:m.task==='test'?'Hej!':(m.task==='decision'||m.task==='choice')?m.choices[0]:m.task==='voice'?'I love watching the ripples on the pond. It makes me feel peaceful.':m.task==='thought'?'ACTION: reflect\nTHOUGHT: I wonder what the stars look like from my pond.':'Brush holder';queueMicrotask(()=>!this.dead&&this.onmessage?.({data:{id:m.id,result}}));}
+ postMessage(m){requests.push(m.task||m.type);payloads.push(m);if(mode==='recoverable'&&m.task==='voice'&&!m.compact){queueMicrotask(()=>this.onmessage?.({data:{id:m.id,error:'buffer allocation failed',recoverable:true}}));return}if(mode==='fatal'&&m.task==='voice'){queueMicrotask(()=>this.onmessage?.({data:{id:m.id,error:'GPU device lost',recoverable:false}}));return}if(mode==='hang'||mode==='hangDecision'&&['thought','decision'].includes(m.task))return; const result=m.type==='load'?true:m.task==='test'?'Hej!':(m.task==='decision'||m.task==='choice')?m.choices[0]:m.task==='voice'?'I love watching the ripples on the pond. It makes me feel peaceful.':m.task==='thought'?'ACTION: reflect\nTHOUGHT: I wonder what the stars look like from my pond.':'Brush holder';queueMicrotask(()=>!this.dead&&this.onmessage?.({data:{id:m.id,result}}));}
  terminate(){this.dead=true;}
 }
 const ctx=vm.createContext({document,localStorage:{getItem:k=>storage.get(k)||null,setItem:(k,v)=>storage.set(k,String(v)),removeItem:k=>storage.delete(k)},console,Worker,setTimeout:(fn,ms)=>{let item={fn,ms,active:true};timers.push(item);return item},clearTimeout:t=>t.active=false,setInterval:()=>{},requestAnimationFrame:()=>{},navigator:{},Math,Date});ctx.window=ctx;
@@ -28,7 +28,7 @@ function send(msg){el('msg').value=msg;run('talk()')}
  assert.equal(run('s.name'),'Mochi');
  send('Hej!');await flush();assert.equal(run('s.chat.at(-1)[0]'),'Mochi (reservsvar)');
  console.log('PASS local chat before load');
- await run('connectAI()');assert.equal(run('aiOn'),true);send('How do you feel today?');await flush();assert.match(run('s.chat.at(-1)[1]'),/It makes me feel peaceful/);assert.equal(run('s.chat.at(-1)[0]'),'Mochi');assert.equal(payloads.at(-1).task,'voice');assert.equal(payloads.at(-1).messages[0].role,'system');assert.equal(payloads.at(-1).messages.at(-1).content,'How do you feel today?');send('Tell me more about it.');await flush();assert.ok(payloads.at(-1).messages.some(m=>m.role==='assistant'&&m.content.includes('ripples')));assert.ok(run('s.dialogue.length')>=2);run("s.memory.push('My favorite color is green.')");send('Remember my favorite color?');await flush();assert.match(payloads.at(-1).messages[0].content,/favorite color is green/);assert.match(payloads.at(-1).messages[0].content,/Mood: calm and curious/);assert.equal(run("cleanConversation('I like the pond.\\nFriend: Tell me more','hello')"),'I like the pond.');
+ await run('connectAI()');assert.equal(run('aiOn'),true);send('How do you feel today?');await flush();assert.match(run('s.chat.at(-1)[1]'),/It makes me feel peaceful/);assert.equal(run('s.chat.at(-1)[0]'),'Mochi');assert.equal(payloads.at(-1).task,'voice');assert.equal(payloads.at(-1).messages[0].role,'system');assert.equal(payloads.at(-1).messages.at(-1).content,'How do you feel today?');send('Tell me more about it.');await flush();assert.ok(payloads.at(-1).messages.some(m=>m.role==='assistant'&&m.content.includes('ripples')));assert.ok(run('s.dialogue.length')>=2);run("s.memory.push('My favorite color is green.')");send('Remember my favorite color?');await flush();assert.match(payloads.at(-1).messages[0].content,/favorite color is green/);assert.match(payloads.at(-1).messages[0].content,/calm and curious/);assert.equal(run("cleanConversation('I like the pond.\\nFriend: Tell me more','hello')"),'I like the pond.');
  await run('aiDecision()');assert.ok(['art','work','garden','rest','explore','invent','pet','casino','reflect','read','music','stargaze','hang'].includes(run('s.lastThoughtAction')));assert.equal(run('s.reflectionSource'),'AI');
  console.log('PASS mock worker model start, chat and independent decision');
  mode='hangDecision';const pending=run('aiDecision()');send('Vad gör du?');assert.equal(run('chatQueue.length'),1);fire(60000);await pending;await flush();
@@ -111,6 +111,35 @@ function send(msg){el('msg').value=msg;run('talk()')}
  assert.equal(run('advanceClock('+now+'+90000,false)'),0);assert.equal(run('advanceClock('+now+'+180000,false)'),1);assert.equal(run('advanceClock('+now+'+180000,false)'),0);
  console.log('PASS offline catch-up, varied creative activities, clock remainder and no duplicate elapsed time');
  run("s.pet.name='Poppy';s.clockCarry=0");
+ // Guard against the exact meta-answer loop reported by the owner.
+ const bad=[
+  "Okay, I understand. This is a fun challenge! Let'me try this again, hoping it doesn't sound too obvious.",
+  "Okay, I am ready for the challenge. The challenge is set!",
+  "Okay, I am ready as the number 8th owner of the Pixelia Miniature Town. The initial request was a fun challenge.",
+  "Okay, I'prettily capture the spirit of a cozy evening at home."
+ ];
+ for(const value of bad){const result=run('parseThought('+JSON.stringify(value)+',["reflect","art"])');assert.equal(result.thought,'');assert.equal(result.action,null)}
+ const raw="Okay, I am experiencing a deep sense of wonder as rain taps the window and I smell warm spices.";
+ const imagination=run('parseThought('+JSON.stringify(raw)+',["reflect","art"])');assert.equal(imagination.kind,'imagination');assert.equal(imagination.action,null);assert.ok(imagination.thought);
+ const idea=run('parseThought('+JSON.stringify("ACTION: reflect\nTHOUGHT: I dream about a little city full of flowers.\nDREAM: The Evergreen City") +',["reflect","art"])');
+ assert.equal(idea.action,'reflect');assert.equal(idea.kind,'dream');assert.equal(idea.named,'The Evergreen City');
+ run("keepIdea('The Evergreen City','dream','A possible future town','AI');keepIdea('Anya','character','An imaginary friend','AI');render()");
+ assert.match(run("facts('Anya')"),/IMAGINED, NOT REAL:.*Anya/);
+ assert.match(run("knownIdeaReply('Who is Anya?')"),/not someone I have actually met/);send('Who is Anya?');await flush();assert.match(run('s.chat.at(-1)[1]'),/imagined character/);assert.match(run('s.chat.at(-1)[0]'),/världsfakta/);
+ run("s.aiAction='garden';applyThought(null,'AI','I wonder what clouds taste like.','imagination')");
+ assert.equal(run('s.aiAction'),'garden');
+ assert.equal(run("rememberThought('reflect','I wonder what clouds taste like.','AI','imagination')"),false);
+ run("delete s.cognition129;s.thoughts.push({source:'AI',text:'Okay, the challenge is set!',day:s.day,hour:s.hour},{source:'AI',text:'The Evergreen City could be wonderful.',day:s.day,hour:s.hour});s.reflectionSource='AI';s.reflection='Okay, the challenge is set!';migrate()");
+ assert.equal(run('s.thoughts.at(-2).kind'),'legacy');assert.equal(run('s.reflection'),'');assert.ok(run("s.ideas.some(i=>i.name==='The Evergreen City'&&i.kind==='dream')"));
+ console.log('PASS exact problematic thoughts, archive migration, imaginary city and characters, world-fact reply and duplicate prevention');
+ // Model failures preserve a pending question; one compact retry succeeds on a recoverable failure.
+ mode='recoverable';send('Please explain how your inventions could help your little village.');await flush();assert.equal(payloads.at(-1).compact,true);assert.equal(run('s.pendingChats.length'),0);assert.equal(run('aiOn'),true);assert.equal(run('s.chat.at(-1)[0]'),'Mochi');
+ run("stopAI();brainWrite('mochiBrainLevel','gemma')");mode='ok';await run('connectAI()');assert.equal(run('brainLevel()'),'gemma');assert.equal(run('aiOn'),true);
+ mode='fatal';send('A difficult question about my world');await flush();assert.equal(run('aiOn'),false);assert.equal(run('brainRead("mochiGemmaSafe","")'),'1');assert.equal(run('brainLevel()'),'gemma');assert.equal(run('s.retryQuestion'),'A difficult question about my world');assert.equal(run('s.pendingChats.length'),0);
+ mode='ok';await run('connectAI()');run('retryLastQuestion()');await flush();assert.equal(run('s.retryQuestion'),undefined);assert.equal(run('s.pendingChats.length'),0);
+ console.log('PASS single compact retry, fatal Gemma error, saved retry and same-model recovery');
+ const duck=run('mochiDuckAnatomy()');assert.ok(duck.parts.length>18);assert.ok(duck.parts.some(p=>p.detail==='wing'&&p.rz>.25));assert.ok(duck.parts.some(p=>p.detail==='bill'&&p.rz>p.ry*2));assert.equal(duck.foot.length,7);
+ console.log('PASS shared original anatomical duck and webbed feet');
  // Run the real fallback renderer with the shared layout and a mock Canvas.
  const raf=[];ctx.addEventListener=()=>{};ctx.devicePixelRatio=1;ctx.requestAnimationFrame=fn=>{raf.push(fn)};
  run(scripts.find(s=>s.includes("const scene=document.getElementById('scene'),c=document.createElement('canvas')")));
