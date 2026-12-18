@@ -73,7 +73,7 @@
       for(let j=0;j<3;j++)for(let i=0;i<4;i++){const x=11.6+i*.92,z=2.95+j*1.2;b(x,z,.63,.65,.2,.13,'#648653');b(x,z,.28,.25,.33,.2,['#dcab68','#d79aa2','#ede1bd'][(i+j)%3])}
       sign('GARDEN',13,6.45,.95,2.1,.36)
     }
-    for(const x of [-10.2,-4.9,.2,5.1,10.4])lantern(x,-1.6);
+    for(const x of [-10.2,-4.9,1.7,5.1,10.4])lantern(x,-1.6);
     for(const x of [3.1,6.0])bench(x,5.25);
     for(const x of [2.4,6.6])flowerPot(x,5.76);
     // Miso's little porch: a cushion and feeding bowl outside the home.
@@ -88,10 +88,10 @@
     g.fillStyle=s.tone==='green'?'#34584b':'#efe1c5';g.fillRect(0,0,c.width,c.height);g.strokeStyle=s.tone==='green'?'#aabf95':'#b89b78';g.lineWidth=4;g.strokeRect(4,4,c.width-8,c.height-8);
     g.font='bold 30px Georgia, serif';g.fillStyle=s.tone==='green'?'#f7e9c7':'#4a4941';g.textAlign='center';g.fillText(s.text,c.width/2,42,c.width-20);return c;
   };
-  window.mochiRouletteCanvas=()=>{
+  window.mochiRouletteCanvas=(result=null)=>{
     const c=document.createElement('canvas');c.width=c.height=160;const g=c.getContext('2d'),seq=[0,32,15,19,4,21,2,25,17,34,6,27,13,36,11,30,8,23,10,5,24,16,33,1,20,14,31,9,22,18,29,7,28,12,35,3,26],red=new Set([1,3,5,7,9,12,14,16,18,19,21,23,25,27,30,32,34,36]);
     g.fillStyle='#416c57';g.fillRect(0,0,160,160);
     for(let i=0;i<seq.length;i++){let a=i*2*Math.PI/37,b=(i+1)*2*Math.PI/37;g.beginPath();g.moveTo(80,80);g.arc(80,80,74,a,b);g.closePath();g.fillStyle=seq[i]===0?'#4b916d':red.has(seq[i])?'#ab5757':'#353b40';g.fill();g.strokeStyle='#e2d3ab';g.lineWidth=.85;g.stroke()}
-    g.beginPath();g.arc(80,80,37,0,Math.PI*2);g.fillStyle='#9e7756';g.fill();g.strokeStyle='#ead4a6';g.lineWidth=3;g.stroke();g.beginPath();g.arc(80,80,12,0,Math.PI*2);g.fillStyle='#e4cc97';g.fill();return c;
+    g.beginPath();g.arc(80,80,37,0,Math.PI*2);g.fillStyle='#9e7756';g.fill();g.strokeStyle='#ead4a6';g.lineWidth=3;g.stroke();g.beginPath();g.arc(80,80,12,0,Math.PI*2);g.fillStyle='#e4cc97';g.fill();const landed=seq.indexOf(result?.number);if(landed>=0){const a=(landed+.5)*Math.PI*2/37;g.beginPath();g.arc(80+Math.cos(a)*61,80+Math.sin(a)*61,4,0,Math.PI*2);g.fillStyle='#fff7e2';g.fill();g.strokeStyle='#6b6259';g.lineWidth=1;g.stroke()}return c;
   };
 })();
