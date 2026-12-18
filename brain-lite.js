@@ -19,8 +19,13 @@ async function load() {
     env.useBrowserCache=level!=='gemma';
     if(env.backends?.onnx?.wasm) env.backends.onnx.wasm.numThreads=1;
     stage='modellstart';
-    if(level==='gemma' && self.navigator?.gpu) {
-      try { if(await navigator.gpu.requestAdapter()) backend='webgpu'; } catch {}
+    if(level==='gemma') {
+      // The quantized embedding operator in this ONNX export lacks a WASM implementation.
+      // Refuse the large download unless the required GPU backend is available.
+      let adapter=null;
+      try{adapter=await self.navigator?.gpu?.requestAdapter()}catch{}
+      if(!adapter)throw Error('Gemma kräver WebGPU på den här enheten. Välj en lättare modell.');
+      backend='webgpu';
     }
     progress('Startar '+level+' med '+backend,true);
     pipe=await pipeline('text-generation',models[level]||models.light,{
@@ -87,7 +92,7 @@ self.onmessage=async e=>{
     if(type!=='generate'||typeof prompt!=='string'||!prompt.trim())throw Error('Ogiltig förfrågan');
     stage='textgenerering';
     let result;
-    if(task==='decision'){
+    if(task==='decision'||task==='choice'){
       // If constrained selection isn't supported by an experimental backend,
       // return free text for the controller to validate rather than disabling the model.
       try{result=await generateDecision(prompt.slice(0,1200),choices)}
