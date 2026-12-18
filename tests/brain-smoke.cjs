@@ -159,6 +159,46 @@ function send(msg){el('msg').value=msg;run('talk()')}
  assert.ok(run('visibleInventions().length')<=12);assert.ok(run('s.diary.length')<=200);
  console.log('PASS bounded year-long catch-up in '+(Date.now()-t0)+'ms');
 
+ // 13.0: long term memory retains genuine user statements, survives rolling chat, and never imports AI fantasies.
+ run("s.memory=['My favorite flower is lavender.'];delete s.life;migrate();lifePickGoal()");
+ assert.equal(run("s.life.memories.some(m=>m.text==='My favorite flower is lavender.')"),true);
+ assert.equal(run("s.life.memories.some(m=>/Evergreen City/.test(m.text))"),false);
+ run("lifeRemember('My promise is to return in spring.');let oldMemory=s.life.memories.at(-1);oldMemory.pinned=true;for(let i=0;i<530;i++)lifeRemember('Ordinary message '+i);s.memory=[]");
+ assert.equal(run("s.life.memories.length"),500);
+ assert.ok(run("s.life.memories.some(m=>m.pinned&&m.text.includes('promise'))"));
+ assert.match(run("relevantMemory('What flower was my favorite?',1)[0]"),/lavender/);
+ assert.match(run("facts('What flower was my favorite?',[],true)"),/lavender/);
+ const remembered=run('s.life.memories.length');run('migrate();migrate()');assert.equal(run('s.life.memories.length'),remembered);
+ // Goal progress must follow actual completed actions, not a model's statements.
+ run("s.life.goal={kind:'art',action:'art',title:'Paint a small collection',target:2,base:s.artSerial,progress:0,start:s.day};lifeProgress()");
+ assert.equal(run('s.life.goal.progress'),0);
+ run("rememberThought('art','I dream of making five paintings.','AI','dream');lifeProgress()");
+ assert.equal(run('s.life.goal.progress'),0);
+ run("paintPicture();lifeProgress()");assert.equal(run('s.life.goal.progress'),1);
+ run("paintPicture();lifeProgress()");assert.equal(run('s.life.goals.at(-1).status'),'completed');
+ // Plant, growth stage, saved décor and seasonal rendering are derived from simulation state.
+ run("s.life.plants=[];s.life.decor=[];s.life.goal={kind:'garden',action:'garden',title:'Grow flowers',target:3,base:0,progress:0,start:s.day};lifeGarden();lifeGarden()");
+ assert.equal(run('s.life.plants.length'),1);assert.equal(run('lifeEnvironment().plants[0].stage'),1);
+ run("s.day+=4;migrate()");assert.equal(run('lifeEnvironment().plants[0].stage'),3);
+ run("s.money=40;s.life.goal={kind:'decorate',action:'work',title:'Make porch cozy',target:1,base:0,progress:0,start:s.day};lifeDecorate();lifeProgress()");
+ assert.equal(run('s.money'),36);assert.equal(run('s.life.decor.length'),1);
+ const env=run('lifeEnvironment()'),withGarden=run('mochiTownLayout(s.built,visibleInventions(),lifeEnvironment())');
+ assert.ok(withGarden.signs.some(x=>x.text==='MOCHI FLOWERS'));
+ assert.ok(withGarden.boxes.some(x=>x.color===env.plants[0].color));
+ assert.notEqual(run('lifeClimate(1).season'),run('lifeClimate(57).season'));
+ assert.equal(run('lifeClimate(85).season'),'winter');
+ const catPlay=run('s.life.catPlay'),catBond=run('s.pet.userBond');run("s.hour=10;s.energy=s.food=s.water=100;s.aiAction='pet';tick(1,true);greetPet()");
+ assert.equal(run('s.life.catPlay'),catPlay+1);assert.ok(run('s.pet.userBond')>=catBond);
+ // Offline life book adds actual chapters once, no fabricated AI or old chronological dates.
+ run("s.last=Date.now()-3*86400000;s.clockCarry=0");
+ const lifeStart=run('s.day'),clock=Date.now();assert.equal(run('advanceClock('+clock+',true)'),72);
+ assert.ok(run('s.life.chapters.some(c=>c.day==='+lifeStart+')'));
+ assert.ok(run('s.life.chapters.every(c=>c.text&&!c.source)'));
+ const count=run('s.life.chapters.length');assert.equal(run('advanceClock('+clock+',true)'),0);assert.equal(run('s.life.chapters.length'),count);
+ assert.ok(run('new Set(s.life.chapters.map(c=>c.day)).size===s.life.chapters.length'));
+ assert.ok(JSON.parse(storage.get('ankvarld-v1')).life.memories.some(m=>m.pinned));
+ console.log('PASS 13.0 grounded long-term memory, retention, goals, garden, seasonal geometry, Miso and offline autobiography');
+
 
 
 

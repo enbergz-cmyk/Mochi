@@ -1,7 +1,7 @@
 /* Original Mochi town kit: same building footprints and palette in both renderers.
    Coordinates are world units; box y is the bottom elevation. */
 (function(){
-  function layout(built=[],inventions=[]){
+  function layout(built=[],inventions=[],environment={}){
     const boxes=[],roofs=[],signs=[],trees=[],colliders=[],wheels=[];
     const b=(x,z,w,d,y,h,color)=>boxes.push({x,z,w,d,y,h,color});
     const sign=(text,x,z,y,w,h,tone='cream')=>signs.push({text,x,z,y,w,h,tone});
@@ -112,6 +112,28 @@
       sign(f.name,x,z+.69,.85,1.52,.24,'cream')
     }
     for(const p of [[-11.9,-12.1],[-5.3,-13.6],[2.5,-13.9],[10.7,-12.7],[-13.3,-1],[-10,3.8],[-14,9],[15.2,-2.7],[-15,15],[4.4,2.5]])trees.push(p);
+
+    // Personal objects and flowers are saved simulation results, not random graphics.
+    const plants=Array.isArray(environment.plants)?environment.plants.slice(0,8):[];
+    b(-7.4,5.25,2.7,1.9,0,.1,'#b99b80');b(-7.4,5.25,2.42,1.62,.1,.10,'#8e7358');
+    for(let i=0;i<plants.length;i++){
+      const p=plants[i],x=-8.28+(i%4)*.59,z=4.83+Math.floor(i/4)*.81,stage=Math.max(1,Math.min(3,Number(p.stage)||1));
+      const color=/^#[0-9a-f]{6}$/i.test(p.color)?p.color:'#dda1b6';
+      b(x,z,.08,.08,.20,.14*stage,'#5d8654');b(x-.10,z,.25,.13,.24+.06*stage,.08,'#7fa168');
+      if(stage>=2)b(x+.1,z,.23,.13,.28+.06*stage,.08,'#81a56c');
+      if(stage===3){b(x,z,.26,.26,.59,.13,color);b(x,z,.10,.10,.72,.045,'#f4db83')}
+    }
+    sign('MOCHI FLOWERS',-7.4,6.32,.68,2.2,.30);
+    for(const d of (environment.decor||[]).slice(0,4)){
+      const color=/^#[0-9a-f]{6}$/i.test(d.color)?d.color:'#a2ac94';
+      if(d.kind==='cushion'){b(1.48,-5.65,.83,.62,.06,.12,'#8b6c55');b(1.48,-5.65,.75,.55,.18,.13,color)}
+      if(d.kind==='planter')flowerPot(4.62,-5.38,color);
+      if(d.kind==='lantern'){b(.75,-5.65,.34,.34,.04,.62,'#796650');b(.75,-5.65,.26,.27,.68,.32,'#f5d894');b(.75,-5.65,.36,.36,.98,.08,color)}
+      if(d.kind==='books'){b(3.9,-5.1,.60,.36,.08,.10,color);b(3.94,-5.12,.54,.32,.18,.10,'#c2a983');b(3.86,-5.07,.42,.29,.28,.09,'#879c93')}
+    }
+    if(environment.season==='winter'){
+      for(const r of roofs){b(r.x,r.z,r.w*.94,r.d*.95,r.y-.015,.06,'#d7e5df')}
+    }
     return {boxes,roofs,signs,trees,colliders,wheels};
   }
   window.mochiDuckAnatomy=()=>{
