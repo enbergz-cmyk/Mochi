@@ -1,6 +1,6 @@
 /* Mochi's village: small serializable agent simulation, independent of AI/text and frames.
  * A resident's scheduled locations and a recorded event are the only sources of historical facts.
- * Mochi remains the only language-model character. No asynchronous work or network here. */
+ * Each resident has an independent simulated sleep cycle. Mochi remains the only language-model character. No asynchronous work or network here. */
 (function(root){
   'use strict';
   const profiles=Object.freeze({
@@ -29,17 +29,18 @@
     v.events.push(e);if(v.events.length>160)v.events.shift();
     if(emit)emit(e);return e
   }
-  function schedule(s,id){
-    const p=profiles[id],h=s.hour,weather=s.life?.daily?.weather;
-    if(h<7||h>=22)return {activity:'resting at home',activitySv:'Vilar hemma',loc:p.home};
-    if(h<9)return {activity:'starting the day',activitySv:'Börjar dagen',loc:p.home};
-    if((h>=9&&h<12)||(h>=14&&h<17)){
+  function schedule(s,id,random=Math.random){
+    const p=profiles[id],n=village(s).residents[id],h=s.hour,weather=s.life?.daily?.weather;
+    if(n&&root.MochiRhythm?.isSleeping(s,id))return {activity:'sleeping at home',activitySv:'Sover hemma',loc:p.home};
+    // Work and hobbies are preferences, not wake/sleep schedules.
+    const energy=n?.energy??88,daylight=(1+Math.cos((h-13)*Math.PI/12))/2,roll=random();
+    if(energy<32||roll<.12)return {activity:'resting at home',activitySv:'Vilar hemma',loc:p.home};
+    if(roll<.25+daylight*.38){
       const labels={otis:['baking bread','Bakar bröd'],anya:['tending flowers','Sköter blommor'],pip:['exploring the outskirts','Utforskar omgivningen']};
       return {activity:labels[id][0],activitySv:labels[id][1],loc:weather==='rain'&&id==='pip'?p.home:p.work}
     }
-    if(h>=12&&h<14)return {activity:'taking a break at the square',activitySv:'Tar paus på torget',loc:[3.25+ids.indexOf(id)*1.15,5.9]};
-    if(h>=17&&h<20)return {activity:'enjoying free time',activitySv:'Har fritid',loc:p.hobby};
-    return {activity:'heading home',activitySv:'Går hem',loc:p.home}
+    if(roll<.77)return {activity:'taking a break at the square',activitySv:'Tar paus på torget',loc:[3.25+ids.indexOf(id)*1.15,5.9]};
+    return {activity:'enjoying free time',activitySv:'Har fritid',loc:p.hobby}
   }
   function arrivals(s,emit){
     const v=village(s);
@@ -55,19 +56,20 @@
     for(const id of ids){const n=v.residents[id];if(!n)continue;const p=profiles[id];
       n.affinity=Number.isFinite(n.affinity)?clamp(n.affinity):20;n.visits=safeInt(n.visits);
       n.gifts=safeInt(n.gifts);n.interests=safeInt(n.interests);
+      if(!Number.isFinite(n.energy))n.energy=88;if(root.MochiRhythm)root.MochiRhythm.data(s,id);
       if(!Array.isArray(n.loc)||n.loc.length!==2||!n.loc.every(Number.isFinite))Object.assign(n,schedule(s,id));
     }
     return v
   }
   function residents(s){const v=village(s);return ids.filter(id=>v.residents[id]).map(id=>({...v.residents[id],...profiles[id]}))}
   function available(s,id){
-    const n=village(s).residents[id];return !!n&&s.hour>=10&&s.hour<20&&n.lastMeeting!==tickId(s);
+    const n=village(s).residents[id];return !!n&&!root.MochiRhythm?.isSleeping(s,id)&&(n.energy??88)>=30&&n.lastMeeting!==tickId(s);
   }
   function options(s){const v=village(s);return ids.filter(id=>available(s,id)).map(id=>({id,score:10+(100-v.residents[id].affinity)*.05+Math.min(16,(tickId(s)-(v.residents[id].lastMeeting??tickId(s)-48))/4)+(profiles[id].interest==='nature'?(s.personality.curiosity||60)/15:profiles[id].interest==='discovery'?(s.personality.courage||50)/15:3)}))}
-  function tick(s,emit){
+  function tick(s,emit,random=Math.random){
     const v=arrivals(s,emit);if(v.meeting&&v.meeting.at!==tickId(s))v.meeting=null;
-    v.socialNeed=clamp(v.socialNeed+(s.hour>=7&&s.hour<22?-2:.5));
-    for(const id of ids){const n=v.residents[id];if(!n)continue;Object.assign(n,schedule(s,id));
+    v.socialNeed=clamp(v.socialNeed+(!root.MochiRhythm?.isSleeping(s)?-2:.5));
+    for(const id of ids){const n=v.residents[id];if(!n)continue;if(!Number.isFinite(n.energy))n.energy=88;const rest=root.MochiRhythm?.step(s,id,{random});Object.assign(n,schedule(s,id,random));if(!rest?.sleeping&&n.activity==='resting at home')n.energy=Math.min(100,n.energy+10);
       // Familiarity softens only very slowly; a day offline cannot erase a friendship.
       if(s.hour===0&&n.lastMeeting!=null&&tickId(s)-n.lastMeeting>168)n.affinity=Math.max(20,n.affinity-.15);
     }

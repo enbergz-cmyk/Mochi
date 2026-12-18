@@ -5,7 +5,7 @@
   const costs={open:8,wood:3,reserve:30};
   const goods={print:{label:'Konsttryck',price:5,cost:1},record:{label:'Musikkopia',price:4,cost:1},craft:{label:'Träprydnad',price:6,cost:2}};
   const names={otis:'Otis',anya:'Anya',pip:'Pip'},pref={otis:['craft','record','print'],anya:['print','craft','record'],pip:['record','print','craft']};
-  const slot=s=>s.day*24+s.hour,available=(s,id)=>!!s.village?.residents?.[id]&&s.hour>=12&&s.hour<19;
+  const slot=s=>s.day*24+s.hour,available=(s,id)=>!!s.village?.residents?.[id]&&!root.MochiRhythm?.isSleeping(s,id)&&(s.village.residents[id].energy??88)>=30&&s.hour>=12&&s.hour<19;
   function state(s){
     if(!s.market||s.market.version!==1||!Array.isArray(s.market.stock)||!Array.isArray(s.market.ledger))s.market={version:1,opened:null,stock:[],ledger:[],serial:0,spent:0,revenue:0,sold:0,made:0,last:null,day:null,budgets:{},listed:[],customer:null};
     return s.market

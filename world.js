@@ -48,7 +48,7 @@ function syncVillagers(actors,t){
       const label=new T.Sprite(new T.SpriteMaterial({map:texture,transparent:true,depthTest:true}));label.position.set(0,1.54,0);label.scale.set(.72,.18,1);group.add(label);
     }
     group.visible=true;group.position.set(a.x,height(a.x,a.z),a.z);group.rotation.y=a.yaw;
-    const body=group.userData.body;body.position.y=a.walking?Math.abs(Math.sin(t*.012))*.045:Math.sin(t*.003)*.008;body.scale.y=/resting/.test(a.activity)?.82:1
+    const body=group.userData.body;body.position.y=a.walking?Math.abs(Math.sin(t*.012))*.045:Math.sin(t*.003)*.008;body.scale.y=/resting|sleeping/.test(a.activity)?.82:1
   }
 }
 function tree(x,z,parent,season){

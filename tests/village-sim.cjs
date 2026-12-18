@@ -1,13 +1,13 @@
 const assert=require('node:assert/strict');
 const fs=require('node:fs'),vm=require('node:vm');
 const context=vm.createContext({console,Math});context.window=context;
-vm.runInContext(fs.readFileSync(__dirname+'/../village.js','utf8'),context);
+vm.runInContext(fs.readFileSync(__dirname+'/../rhythm.js','utf8'),context);vm.runInContext(fs.readFileSync(__dirname+'/../village.js','utf8'),context);
 vm.runInContext(fs.readFileSync(__dirname+'/../districts.js','utf8'),context);vm.runInContext(fs.readFileSync(__dirname+'/../town.js','utf8'),context);
 const M=context.MochiVillage, state={day:12,hour:8,personality:{curiosity:75,courage:60},life:{daily:{weather:'clear'}}};
-let events=[];const emit=e=>events.push(e);const go=(day,hour)=>{state.day=day;state.hour=hour;M.tick(state,emit)};
+let events=[];const emit=e=>events.push(e);const go=(day,hour)=>{state.day=day;state.hour=hour;if(day<15)for(const id of M.ids){const a=state.village?.residents[id];if(a){a.energy=100;Object.assign(context.MochiRhythm.data(state,id),{sleeping:false,pressure:0,awake:0,debt:0,last:null})}}M.tick(state,emit,()=>.4)};
 M.migrate(state,emit);assert.deepEqual(Array.from(M.residents(state),x=>x.id),['otis']);
 assert.equal(M.residents(state)[0].visits,0);assert.equal(M.residents(state)[0].metDay,null);
-assert.equal(M.meet(state,emit),null);
+assert.ok(M.available(state,'otis')); // Awake neighbors may meet in the early morning.
 M.migrate(state,emit);assert.equal(events.length,1);
 go(12,10);assert.equal(M.residents(state)[0].activity,'baking bread');
 assert.equal(M.meet(state,emit,{partner:'anya'}),null);

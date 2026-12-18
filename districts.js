@@ -13,6 +13,7 @@
     music:{name:'Music Pavilion',sv:'Musikstudion',icon:'🎵',pos:[-13.1,12.9],view:[-13.1,16],map:[-13.1,12.7],desc:'Paviljongen där Mochi komponerar.'},
     makers:{name:'Maker Garden',sv:'Uppfinnarparken',icon:'🛠️',pos:[13,11.8],view:[13,19],map:[13,12.8],desc:'Mochis färdiga uppfinningar.'}
   };
+  if(root.MochiTravel)Object.assign(places,{station:root.MochiTravel.station,...root.MochiTravel.destinations});
   const discoverable=['shop','forest','museum','cafe','lookout'];
   const slot=s=>s.day*24+s.hour;
   function state(s){

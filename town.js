@@ -192,6 +192,7 @@
     sign('MOCHI MUSIC',-13.1,14.01,2.28,2.52,.35,'cream');flowerPot(-14.65,14.1,'#c7a19e');
     const artworks=[];
     window.MochiDistricts.geometry({b,sign,bench,flowerPot,lantern,roofs,trees,colliders,artworks,environment});
+    window.MochiTravel?.geometry({b,sign,bench,flowerPot,lantern,roofs,trees,colliders,artworks,environment});
     if(environment.season==='winter'){
       for(const r of roofs){b(r.x,r.z,r.w*.94,r.d*.95,r.y-.015,.06,'#d7e5df')}
     }

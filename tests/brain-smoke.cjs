@@ -18,12 +18,15 @@ class Worker{
  postMessage(m){requests.push(m.task||m.type);payloads.push(m);if(mode==='recoverable'&&m.task==='voice'&&!m.compact){queueMicrotask(()=>this.onmessage?.({data:{id:m.id,error:'buffer allocation failed',recoverable:true}}));return}if(mode==='fatal'&&m.task==='voice'){queueMicrotask(()=>this.onmessage?.({data:{id:m.id,error:'GPU device lost',recoverable:false}}));return}if(mode==='hang'||mode==='hangDecision'&&['thought','decision'].includes(m.task))return; const result=m.type==='load'?true:m.task==='test'?'Hej!':(m.task==='decision'||m.task==='choice')?m.choices[0]:m.task==='voice'?'I love watching the ripples on the pond. It makes me feel peaceful.':m.task==='thought'?'ACTION: reflect\nTHOUGHT: I wonder what the stars look like from my pond.':'Brush holder';queueMicrotask(()=>!this.dead&&this.onmessage?.({data:{id:m.id,result}}));}
  terminate(){this.dead=true;}
 }
-const ctx=vm.createContext({document,localStorage:{getItem:k=>storage.get(k)||null,setItem:(k,v)=>storage.set(k,String(v)),removeItem:k=>storage.delete(k)},console,Worker,setTimeout:(fn,ms)=>{let item={fn,ms,active:true};timers.push(item);return item},clearTimeout:t=>t.active=false,setInterval:()=>{},requestAnimationFrame:()=>{},navigator:{},Math,Date});ctx.window=ctx;
+let seed=140145;const math=Object.create(Math);math.random=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
+const ctx=vm.createContext({document,localStorage:{getItem:k=>storage.get(k)||null,setItem:(k,v)=>storage.set(k,String(v)),removeItem:k=>storage.delete(k)},console,Worker,setTimeout:(fn,ms)=>{let item={fn,ms,active:true};timers.push(item);return item},clearTimeout:t=>t.active=false,setInterval:()=>{},requestAnimationFrame:()=>{},navigator:{},Math:math,Date});ctx.window=ctx;
 const run=s=>vm.runInContext(s,ctx);
+const awake=()=>run("for(const id of ['mochi','pet',...MochiVillage.ids]){const a=R.actor(s,id);if(!a)continue;const r=R.data(s,id);Object.assign(r,{sleeping:false,pressure:0,awake:0,debt:0,groggy:0,last:null,pending:null,asleep:0,energy:100});a.energy=100}T.state(s).active=null");
 const flush=()=>new Promise(r=>setImmediate(r));
 const fire=ms=>{const t=timers.find(t=>t.active&&t.ms===ms);assert.ok(t,'timer exists '+ms);t.active=false;t.fn()};
 function send(msg){el('msg').value=msg;run('talk()')}
 (async()=>{
+ run(fs.readFileSync(__dirname+'/../rhythm.js','utf8'));run(fs.readFileSync(__dirname+'/../travel.js','utf8'));
  run(fs.readFileSync(__dirname+'/../village.js','utf8'));
  run(fs.readFileSync(__dirname+'/../music.js','utf8'));run(fs.readFileSync(__dirname+'/../market.js','utf8'));run(fs.readFileSync(__dirname+'/../districts.js','utf8'));
  const game=scripts.find(s=>s.includes("const key='ankvarld-v1'"));run(game);
@@ -48,6 +51,7 @@ function send(msg){el('msg').value=msg;run('talk()')}
  run(`s.built=s.built.filter(n=>n!=='Konststudio');delete s.artWalkOpened;delete s.exhibition;delete s.featuredArt;delete s.artSerial;s.wishes.push('Jag vill bygga Konststudio.');s.paintings=[{style:121,place:'Dammen',seed:42,day:1,title:'Old pond'}];s.money=123;s.wood=19;migrate();`);
  assert.equal(run("s.built.includes('Konststudio')"),true);assert.equal(run('s.money'),123);assert.equal(run('s.wood'),19);assert.equal(run('s.paintings[0].title'),'Old pond');assert.equal(run('s.exhibition.length'),1);
  const id=run('s.paintings[0].id'),journalSize=run('s.journal.length');run('migrate();migrate()');assert.equal(run('s.paintings[0].id'),id);assert.equal(run('s.journal.length'),journalSize);
+ awake();
  // Autonomous painting leaves a pending canvas, and the next free hour hangs it.
  run("s.hour=9;s.energy=s.food=s.water=100;delete s.aiAction;paintPicture()");
  const newID=run('s.pendingArt');assert.ok(newID);assert.equal(run('s.exhibition.includes(s.pendingArt)'),false);
@@ -70,6 +74,7 @@ function send(msg){el('msg').value=msg;run('talk()')}
  const before=run('s.journal.length');run('migrate();migrate()');assert.equal(run('s.journal.length'),before);assert.equal(run('s.paintings.length'),60);
  run("s.pet.name='Poppy';s.pet.fullness=21;petTick(10);render()");assert.equal(run('s.pet.fullness'),100);assert.equal(JSON.parse(storage.get('ankvarld-v1')).pet.name,'Poppy');
  assert.match(run("facts('cat')"),/Poppy/);assert.match(run("localReply('How is your cat?')"),/Poppy/);
+ awake();
  // Five optional virtual rounds daily; winnings never restore the spending budget.
  run("s.hour=10;s.money=80;s.food=s.water=s.energy=100;s.pet.fullness=100;s.casino.lastDay=null;s.casino.spentToday=0;s.casino.spentDay=s.day;s.casino.enabled=true");
  assert.equal(run('casinoEligible()'),true);assert.ok(run("rankedActions().includes('casino')"));
@@ -103,6 +108,7 @@ function send(msg){el('msg').value=msg;run('talk()')}
  console.log('PASS AI art subjects, distinct painter styles and visible named prototypes');
  // Returning after a week advances exactly 168 hours once, not again on refresh.
  run("s.casino.enabled=false;s.last=Date.now()-7*24*3600000;s.clockCarry=0;delete s.aiAction");
+ run("s.workshop.current={name:'Offline wind chime',hours:2,total:3}");
  const startDay=run('s.day'),beforeArt=run('s.artSerial'),beforeInventions=run('s.inventionCount');
  const now=Date.now();assert.equal(run('advanceClock('+now+',true)'),168);
  assert.equal(run('s.day'),startDay+7);assert.equal(run('s.returnSummary.hours'),168);
@@ -160,6 +166,10 @@ function send(msg){el('msg').value=msg;run('talk()')}
  assert.ok(run('s.paintings.length')<=60);assert.ok(run('s.thoughts.length')<=80);
  assert.ok(run('visibleInventions().length')<=12);assert.ok(run('s.diary.length')<=200);
  console.log('PASS bounded year-long catch-up in '+(Date.now()-t0)+'ms');
+ assert.ok(run('T.state(s).total')>2,'Mochi actually travels autonomously');
+ assert.ok(run('R.data(s).dreamCount')>10);assert.ok(run("R.data(s,'pet').dreamCount")>10);
+ assert.ok(run("MochiVillage.ids.every(id=>R.data(s,id).dreamCount>10)"));
+ console.log('PASS offline autonomous travel: '+run('T.state(s).total')+' journeys; '+run('R.data(s).dreamCount')+' Mochi dream memories');
 
  // 13.0: long term memory retains genuine user statements, survives rolling chat, and never imports AI fantasies.
  run("s.memory=['My favorite flower is lavender.'];delete s.life;migrate();lifePickGoal()");
@@ -189,6 +199,7 @@ function send(msg){el('msg').value=msg;run('talk()')}
  assert.ok(withGarden.boxes.some(x=>x.color===env.plants[0].color));
  assert.notEqual(run('lifeClimate(1).season'),run('lifeClimate(57).season'));
  assert.equal(run('lifeClimate(85).season'),'winter');
+ awake();
  const catPlay=run('s.life.catPlay'),catBond=run('s.pet.userBond');run("s.hour=10;s.energy=s.food=s.water=100;s.aiAction='pet';tick(1,true);greetPet()");
  assert.equal(run('s.life.catPlay'),catPlay+1);assert.ok(run('s.pet.userBond')>=catBond);
  // Offline life book adds actual chapters once, no fabricated AI or old chronological dates.
@@ -208,11 +219,12 @@ function send(msg){el('msg').value=msg;run('talk()')}
  // 13.1: facts, social interactions, world state and models are isolated.
  assert.ok(run("s.village && MochiVillage.residents(s).length===3"));
  assert.match(run("knownIdeaReply('Who is Anya?')"),/real rabbit.*separate dream/);
+ awake();
  run("s.hour=12;s.food=s.water=s.energy=100;s.village.meeting=null;MochiVillage.tick(s,villageEvent);s.aiAction='social'");
  const beforeMeetings=run('s.village.meetings'),beforeAsk=run('s.village.events.length');
  run("rememberThought('social','I dream of meeting a dragon.','AI','dream')");
  assert.equal(run('s.village.events.length'),beforeAsk);
- run('tick(1,true)');
+ awake();run('tick(1,true)');
  assert.equal(run('s.village.meetings'),beforeMeetings+1);
  assert.match(run('s.activity'),/Umgås med/);
  assert.ok(run('s.village.meeting'));
@@ -222,6 +234,7 @@ function send(msg){el('msg').value=msg;run('talk()')}
  assert.equal(run('mochiVillageActors().length'),3);
  assert.ok(run('mochiVillageActors().every(a=>Number.isFinite(a.x)&&Number.isFinite(a.z))'));
  console.log('PASS 13.1 simulation, grounded Gemma context and shared character motion');
+ awake();
  // 13.2: model plan -> actual hour -> playable track; no fabricated transactions.
  run("s.day++;s.hour=10;s.food=s.water=s.energy=100;s.pendingArt=null;s.music.next=MochiMusic.plan('Little bells','cozy','AI','1 2 4 3 1');s.aiAction='music'");
  const oldSongs=run('musicState().serial');run('tick(1,true)');
@@ -229,12 +242,14 @@ function send(msg){el('msg').value=msg;run('talk()')}
  assert.match(run("knownIdeaReply('Can I listen to your latest song?')"),/Little bells/);
  assert.match(run("facts('What music did you make?',[],true)"),/Little bells/);
  assert.ok(run("s.life.daily.events.some(e=>e.includes('Little bells'))"));
+ awake();
  const oldSale=run('marketState().sold');run("s.hour=12;s.money=70;s.wood=8;s.food=s.water=s.energy=100;s.market=null;s.aiAction='shopopen';tick(1,true)");
  assert.equal(run('s.money'),62);assert.ok(run('marketState().opened'));run("s.aiAction='shopstock';tick(1,true)");assert.equal(run('marketState().stock.length'),1);
  run("s.aiAction='shopsell';tick(1,true)");assert.equal(run('marketState().sold'),1);assert.ok(run('s.money')>62);
  assert.ok(run("lifeEnvironment().market.open"));assert.ok(run("mochiTownLayout(s.built,visibleInventions(),lifeEnvironment()).signs.some(x=>x.text==='MOCHI MUSIC')"));
  assert.equal(JSON.parse(storage.get('ankvarld-v1')).market.sold,1);
  console.log('PASS 13.2 actual clock creates track, grounds chat, opens shop, stocks and sells, saves and renders');
+ awake();
  // 13.3: new districts are factual destinations, camera navigation alone never marks one visited.
  run("s.districts=null;s.hour=11;s.energy=s.food=s.water=100;s.aiAction='outing';tick(1,true)");
  assert.equal(run('districtCount()'),1);assert.match(run('s.activity'),/Besöker/);assert.ok(run('districtState().events.at(-1).first'));
@@ -245,6 +260,28 @@ function send(msg){el('msg').value=msg;run('talk()')}
  const expanded=run('mochiTownLayout(s.built,visibleInventions(),lifeEnvironment())');assert.ok(expanded.signs.some(x=>x.text==='MOCHI SHOP'&&x.x===24));assert.ok(expanded.artworks.length);
  run("mochiVisitPlace(24,.2)");raf.shift()(41000);assert.ok(el('scene').children.find(e=>e.id==='retro').drawCalls.length>0);
  console.log('PASS 13.3 actual autonomous visit, camera isolation, grounded history, shared museum and market rendering');
+ // 14.0: the actual integrated clock, AI-grounded questions and graphics.
+ awake();run("s.day++;s.hour=9;s.money=90;s.food=s.water=100;s.pet.fullness=100;s.travel=null;s.pendingArt=null;s.aiAction='travel'");
+ run('tick(1,true)');
+ assert.equal(run('s.money'),86);assert.equal(run('T.state(s).active.stage'),'boarding');
+ assert.match(run('target()'),/^rail:/);
+ const tcount=run('T.state(s).total');run("visitDistrict('hill')");assert.equal(run('T.state(s).total'),tcount);
+ run('tick(1,true)');assert.equal(run('T.state(s).active.stage'),'outbound');run('draw(50000)');
+ assert.equal(run('px*1.45'),run('T.scene(s).trainX'));assert.ok(Math.abs(run('pz*1.45')-27)<1e-8);
+ run("tick(1,true)");assert.equal(run('T.state(s).active.stage'),'visiting');assert.equal(run('T.state(s).souvenirs.length'),1);
+ run("while(T.state(s).active)tick(1,true)");
+ assert.equal(run('T.state(s).total'),1);assert.match(run("knownIdeaReply('Where did you travel?')"),/recorded trip/);
+ assert.match(run("facts('train',[],true)"),/Completed trips 1/);
+ run("s.nextArt=null;T.state(s).inspiration.artUsed=false;const oldRandom=Math.random;Math.random=()=>.1;paintPicture();Math.random=oldRandom");
+ assert.equal(run('s.paintings.at(-1).source'),'travel memory');
+ run("s.day++;s.hour=11;Object.assign(R.data(s),{sleeping:false,pressure:100,awake:16,last:null});s.food=s.water=100;tick(1,true)");
+ assert.ok(run('R.isSleeping(s)'));assert.match(run('s.activity'),/^Sover/);
+ run("for(let i=0;i<24&&R.isSleeping(s);i++)tick(1,true)");
+ assert.ok(!run('R.isSleeping(s)'));assert.match(run("knownIdeaReply('What did you dream about?')"),/only a dream/i);
+ assert.match(run("facts('dream',[],true)"),/REMEMBERED SLEEP DREAM, NOT REAL/);
+ assert.ok(JSON.parse(storage.get('ankvarld-v1')).rhythms.actors.mochi.dreams.length);
+ assert.ok(run("mochiTownLayout(s.built,visibleInventions(),lifeEnvironment()).signs.some(x=>x.text==='WILLOW STATION')"));
+ console.log('PASS 14.0 integrated travel, visible train rider position, inspiration, flexible daytime sleep, saved dream and grounded chat');
 
 
 })().catch(err=>{console.error(err);process.exit(1)});
