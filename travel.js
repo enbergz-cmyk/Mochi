@@ -2,7 +2,7 @@
    creative inspiration. All times are simulated hours, no network/AI calls. */
 (function(root){
   'use strict';
-  const station={name:'Willow Station',sv:'Pilarnas station',icon:'🚂',pos:[0,24.3],view:[0,25.9],map:[0,22.2],desc:'Tågplattform och avgångar till två utflyktsmål.'};
+  const station={name:'Willow Station',sv:'Pilarnas station',icon:'🚂',pos:[0,24.3],view:[5.6,29],yaw:Math.PI+.68,map:[0,22.2],desc:'Tågplattform och avgångar till två utflyktsmål.'};
   const destinations={
     cove:{name:'Shell Cove',sv:'Snäckviken',icon:'🐚',pos:[-24,22.7],view:[-24,25.8],map:[-24,22.8],desc:'En liten strandvik med brygga, snäckor och strandgräs.',souvenir:'pearly shell',souvenirSv:'Pärlemorsnäcka',memory:'watched the water from the wooden pier',art:'Shell Cove in the afternoon light',song:'A tune from Shell Cove',palette:['#bddce1','#e9d1a2','#739f9d','#ecc2af']},
     hill:{name:'Fern Hill',sv:'Ormbunkskullen',icon:'🌿',pos:[24,22.7],view:[24,25.8],map:[24,22.8],desc:'En grön höjd med utsiktspaviljong, blommor och stenar.',souvenir:'smooth green stone',souvenirSv:'Grön sten',memory:'sat among the ferns and looked out across the village',art:'The view from Fern Hill',song:'Fern Hill waltz',palette:['#aac7ac','#d9c8a4','#698a72','#e8d294']}
