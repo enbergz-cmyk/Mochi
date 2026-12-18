@@ -25,6 +25,7 @@ const fire=ms=>{const t=timers.find(t=>t.active&&t.ms===ms);assert.ok(t,'timer e
 function send(msg){el('msg').value=msg;run('talk()')}
 (async()=>{
  run(fs.readFileSync(__dirname+'/../village.js','utf8'));
+ run(fs.readFileSync(__dirname+'/../music.js','utf8'));run(fs.readFileSync(__dirname+'/../market.js','utf8'));
  const game=scripts.find(s=>s.includes("const key='ankvarld-v1'"));run(game);
  assert.equal(run('s.name'),'Mochi');
  send('Hej!');await flush();assert.equal(run('s.chat.at(-1)[0]'),'Mochi (reservsvar)');
@@ -221,4 +222,18 @@ function send(msg){el('msg').value=msg;run('talk()')}
  assert.equal(run('mochiVillageActors().length'),3);
  assert.ok(run('mochiVillageActors().every(a=>Number.isFinite(a.x)&&Number.isFinite(a.z))'));
  console.log('PASS 13.1 simulation, grounded Gemma context and shared character motion');
+ // 13.2: model plan -> actual hour -> playable track; no fabricated transactions.
+ run("s.day++;s.hour=10;s.food=s.water=s.energy=100;s.pendingArt=null;s.music.next=MochiMusic.plan('Little bells','cozy','AI','1 2 4 3 1');s.aiAction='music'");
+ const oldSongs=run('musicState().serial');run('tick(1,true)');
+ assert.equal(run('musicState().serial'),oldSongs+1);assert.equal(run('musicState().tracks.at(-1).title'),'Little bells');assert.match(run('s.activity'),/musikstudion/);
+ assert.match(run("knownIdeaReply('Can I listen to your latest song?')"),/Little bells/);
+ assert.match(run("facts('What music did you make?',[],true)"),/Little bells/);
+ assert.ok(run("s.life.daily.events.some(e=>e.includes('Little bells'))"));
+ const oldSale=run('marketState().sold');run("s.hour=12;s.money=70;s.wood=8;s.food=s.water=s.energy=100;s.market=null;s.aiAction='shopopen';tick(1,true)");
+ assert.equal(run('s.money'),62);assert.ok(run('marketState().opened'));run("s.aiAction='shopstock';tick(1,true)");assert.equal(run('marketState().stock.length'),1);
+ run("s.aiAction='shopsell';tick(1,true)");assert.equal(run('marketState().sold'),1);assert.ok(run('s.money')>62);
+ assert.ok(run("lifeEnvironment().market.open"));assert.ok(run("mochiTownLayout(s.built,visibleInventions(),lifeEnvironment()).signs.some(x=>x.text==='MOCHI MUSIC')"));
+ assert.equal(JSON.parse(storage.get('ankvarld-v1')).market.sold,1);
+ console.log('PASS 13.2 actual clock creates track, grounds chat, opens shop, stocks and sells, saves and renders');
+
 })().catch(err=>{console.error(err);process.exit(1)});

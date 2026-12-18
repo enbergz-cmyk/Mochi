@@ -181,6 +181,28 @@
         if(id==='pip')b(x,-5.63,.18,.17,.84,.10,'#8cabae')
       }
     }
+    // Original open-air music pavilion, with a small keyboard and stool.
+    b(-13.1,12.7,3.8,3.2,0,.15,'#baa18b');b(-13.1,12.7,3.6,3,.15,.095,'#d7c6ae');
+    for(const dx of [-1.65,1.65])for(const dz of [-1.27,1.27])b(-13.1+dx,12.7+dz,.15,.15,.23,2.25,'#776f82');
+    roofs.push({x:-13.1,z:12.7,w:4.05,d:3.47,y:2.48,h:.58,color:'#798297'});
+    b(-13.1,12.1,1.65,.53,.26,.72,'#78594a');b(-13.1,12.1,1.72,.59,.98,.12,'#b7a089');
+    for(let i=0;i<10;i++)b(-13.82+i*.16,12.29,.145,.29,1.10,.055,'#f4e3c9');
+    for(let i=0;i<7;i++)b(-13.72+i*.21,12.19,.075,.16,1.155,.05,'#49444b');
+    b(-13.1,12.98,.65,.38,.24,.43,'#a27e61');b(-13.1,12.98,.76,.45,.67,.10,'#c69c90');
+    sign('MOCHI MUSIC',-13.1,14.01,2.28,2.52,.35,'cream');flowerPot(-14.65,14.1,'#c7a19e');
+    // Real shop stock becomes little visible goods on the counter; no shop until opened.
+    if(environment.market?.open){
+      b(-3.2,8.35,3.0,2.5,0,.11,'#c3ac91');b(-3.2,8.35,2.8,2.2,.11,.08,'#e1ceb2');
+      for(const dx of [-1.24,1.24])for(const dz of [-.95,.95])b(-3.2+dx,8.35+dz,.14,.14,.18,2.08,'#815e49');
+      b(-3.2,8.35,3.0,2.45,2.16,.14,'#819e90');for(let i=0;i<6;i++)b(-4.45+i*.5,9.43,.48,.42,2.08,.12,i%2?'#f3d9ac':'#8ca799');
+      sign('MOCHI SHOP',-3.2,9.68,1.93,2.44,.36,'green');
+      b(-3.2,8.95,2.6,.6,.18,.77,'#aa7958');b(-3.2,8.95,2.7,.67,.95,.1,'#ddbf9c');
+      for(let i=0;i<Math.min(6,environment.market.stock.length);i++){const kind=environment.market.stock[i],x=-4.23+i*.41;
+        if(kind==='print'){b(x,8.95,.30,.11,1.05,.34,'#805b48');b(x,9.014,.23,.02,1.11,.22,'#92a7a5')}
+        else if(kind==='record'){b(x,8.95,.29,.12,1.05,.29,'#49494f');b(x,9.017,.1,.02,1.14,.1,'#d6bd8b')}
+        else {b(x,8.95,.23,.23,1.05,.25,'#dcb37c');b(x,8.95,.15,.15,1.30,.09,'#b78658')}
+      }
+    }
     if(environment.season==='winter'){
       for(const r of roofs){b(r.x,r.z,r.w*.94,r.d*.95,r.y-.015,.06,'#d7e5df')}
     }
