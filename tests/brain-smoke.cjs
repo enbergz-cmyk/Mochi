@@ -29,6 +29,7 @@ function send(msg){el('msg').value=msg;run('talk()')}
  run(fs.readFileSync(__dirname+'/../rhythm.js','utf8'));run(fs.readFileSync(__dirname+'/../travel.js','utf8'));
  run(fs.readFileSync(__dirname+'/../village.js','utf8'));
  run(fs.readFileSync(__dirname+'/../music.js','utf8'));run(fs.readFileSync(__dirname+'/../market.js','utf8'));run(fs.readFileSync(__dirname+'/../districts.js','utf8'));
+ run(fs.readFileSync(__dirname+'/../growth.js','utf8'));run(fs.readFileSync(__dirname+'/../experience.js','utf8'));
  const game=scripts.find(s=>s.includes("const key='ankvarld-v1'"));run(game);
  assert.equal(run('s.name'),'Mochi');
  send('Hej!');await flush();assert.equal(run('s.chat.at(-1)[0]'),'Mochi (reservsvar)');
@@ -156,7 +157,7 @@ function send(msg){el('msg').value=msg;run('talk()')}
  const hud=el('scene').children.find(e=>e.id==='retroHUD');
  assert.match(hud.textContent,/Poppy/);assert.ok(el('scene').children.find(e=>e.id==='retro').drawCalls.some(c=>c[0]==='drawImage'));
  // The hidden movement engine updates the kitten independently of the visible renderer.
- run("s.activity='Målar i konststudion';s.pet.activity='Följer Mochi';for(let i=0;i<180;i++)draw(2000+i*70)");
+ awake();run("s.activity='Målar i konststudion';s.pet.activity='Följer Mochi';px=-5;pz=8;catX=-4;catZ=8;tx=px;tz=pz;chosen='';for(let i=0;i<180;i++)draw(2000+i*70)");
  assert.ok(run('Math.hypot(catX-px,catZ-pz)<1.8'));
  console.log('PASS software town frame, textured signs/wheel, companion HUD and kitten follow motion');
  // Long gaps after OS suspension use real offline time; catch-up remains bounded.
@@ -282,6 +283,22 @@ function send(msg){el('msg').value=msg;run('talk()')}
  assert.ok(JSON.parse(storage.get('ankvarld-v1')).rhythms.actors.mochi.dreams.length);
  assert.ok(run("mochiTownLayout(s.built,visibleInventions(),lifeEnvironment()).signs.some(x=>x.text==='WILLOW STATION')"));
  console.log('PASS 14.0 integrated travel, visible train rider position, inspiration, flexible daytime sleep, saved dream and grounded chat');
+
+ // 15.0: actual clock, charge exactly once, save/render/visit, and memory.
+ awake();run("s.growth=null;s.day++;s.hour=11;s.money=100;s.wood=12;s.pendingArt=null;s.food=s.water=s.energy=100;GROW.plan(s,'studio | Little Peach House');s.aiAction='construct';tick(1,true)");
+ assert.equal(run('s.money'),75);assert.equal(run('s.wood'),8);assert.match(run('target()'),/^growth:/);
+ assert.equal(run('GROW.active(s).name'),'Little Peach House');
+ const lot=run('GROW.active(s).lot'),growthBefore=run('GROW.active(s).progress');run('toggleGrowth(false)');assert.equal(run('GROW.canBuild(s)'),false);assert.equal(run('GROW.active(s).progress'),growthBefore);run('toggleGrowth(true)');
+ for(let i=0;i<4;i++){awake();run("s.food=s.water=s.energy=100;s.aiAction='construct';tick(1,true)")}
+ assert.equal(run('GROW.done(s).length'),1);assert.equal(run('s.money'),75);
+ assert.match(run("facts('What buildings did you build?',[],true)"),/Little Peach House/);
+ assert.equal(JSON.parse(storage.get('ankvarld-v1')).growth.sites[0].name,'Little Peach House');
+ awake();run("s.food=s.water=s.energy=100;s.aiAction='newvisit';tick(1,true)");
+ assert.match(run('target()'),/^growth:/);assert.equal(run('GROW.done(s)[0].visits'),1);
+ assert.ok(run("EXP.state(s).recent.some(r=>r.k==='newvisit')"));
+ run("visitGrowth('"+lot+"')");raf.shift()(55000);
+ assert.ok(run("mochiTownLayout(s.built,visibleInventions(),lifeEnvironment()).signs.some(r=>r.text==='Little Peach House')"));
+ console.log('PASS 15.0 actual autonomous construction, persistence, real memory, map, renderer and building visit');
 
 
 })().catch(err=>{console.error(err);process.exit(1)});

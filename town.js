@@ -2,8 +2,9 @@
    Coordinates are world units; box y is the bottom elevation. */
 (function(){
   function layout(built=[],inventions=[],environment={}){
-    const boxes=[],roofs=[],signs=[],trees=[],colliders=[],wheels=[];
-    const b=(x,z,w,d,y,h,color)=>boxes.push({x,z,w,d,y,h,color});
+    const boxes=[],roofs=[],signs=[],trees=[],colliders=[],wheels=[],ovals=[];
+    const soft=color=>{if(!/^#[0-9a-f]{6}$/i.test(color))return color;const v=parseInt(color.slice(1),16),tone=[248,238,218];return '#'+[16,8,0].map((n,i)=>Math.round(((v>>n)&255)*.89+tone[i]*.11).toString(16).padStart(2,'0')).join('')};
+    const b=(x,z,w,d,y,h,color)=>boxes.push({x,z,w,d,y,h,color:soft(color)});
     const sign=(text,x,z,y,w,h,tone='cream')=>signs.push({text,x,z,y,w,h,tone});
     const trim='#f0dfc2',base='#a68d76',glass='#648b91',iron='#4d5757',wood='#775744';
     // Clay-paved high street, pedestrian lane, and a quiet green square.
@@ -15,8 +16,8 @@
     b(4.5,2.7,4.7,4.7,.035,.07,'#809a68');
     // Paths and planters deliberately stay out of walk corridors and viewpoints.
     function flowerPot(x,z,color='#d6a27f'){
-      b(x,z,.51,.5,0,.34,color);b(x,z,.57,.56,.27,.11,trim);b(x,z,.37,.35,.37,.29,'#76985c');
-      b(x-.12,z+.03,.17,.17,.63,.1,'#e6bb6d');b(x+.12,z-.04,.16,.17,.65,.1,'#df9290')
+      b(x,z,.51,.5,0,.34,color);b(x,z,.57,.56,.27,.11,trim);ovals.push({x,z,y:.51,rx:.24,ry:.20,rz:.23,color:'#91b88b'});
+      ovals.push({x:x-.12,z:z+.03,y:.68,rx:.11,ry:.09,rz:.11,color:'#f0cf88'},{x:x+.12,z:z-.04,y:.7,rx:.1,ry:.09,rz:.1,color:'#eba6ab'})
     }
     function bench(x,z){b(x,z,1.65,.53,.42,.13,wood);b(x,z-.24,1.65,.1,.5,.5,wood);for(const q of [-.61,.61])b(x+q,z,.14,.42,0,.45,iron)}
     function lantern(x,z){b(x,z,.13,.13,0,2.3,iron);b(x,z,.36,.33,2.28,.32,'#f5d894');b(x,z,.44,.41,2.59,.08,iron)}
@@ -43,7 +44,7 @@
       }else{
         b(x,z,w,depth,.17,tall-.17,wall);
         const doorW=kind==='home'?.82:1.0,doorH=1.5;
-        b(x,front+.02,doorW+.17,.12,.17,doorH+.11,trim);b(x,front+.095,doorW,.05,.22,doorH,wood);
+        b(x,front+.02,doorW+.17,.12,.17,doorH+.11,trim);b(x,front+.095,doorW,.05,.22,doorH,wood);ovals.push({x,z:front+.09,y:.22+doorH,rx:doorW*.5,ry:.25,rz:.07,color:soft(wood)});
         b(x+.31,front+.133,.07,.07,.92,.07,'#e8c788');
         b(x,front+.18,1.18,.37,.02,.17,base);b(x,front+.32,1.48,.46,.02,.09,'#cfbca4');
         for(const side of [-1,1])windowFrame(x+side*1.35,front+.01,.69,kind==='home'?.83:1.04,1.02,base);
@@ -57,7 +58,7 @@
       for(const side of [-1,1])windowFrame(x+side*1.1,front+.015,2.72,.87,.82,base);
       // Roof silhouette and eaves; keep each house slightly different.
       b(x,z,w+.25,depth+.27,tall-.03,.15,trim);
-      roofs.push({x,z,w:w+.42,d:depth+.42,y:tall+.12,h:kind==='home'?.88:.63,color:roof});
+      roofs.push({x,z,w:w+.42,d:depth+.42,y:tall+.12,h:kind==='home'?1.02:.82,color:soft(roof)});
       b(x+w*.29,z-.62,.39,.39,tall+.4,.64,'#ac7869');b(x+w*.29,z-.62,.51,.5,tall+1.01,.12,base);
       sign(label,x,front+.15,2.17,w*.79,.39,kind==='casino'?'green':'cream');
       for(const side of [-1,1])flowerPot(x+side*(w/2-.48),front+.6,wall);
@@ -121,7 +122,7 @@
       const color=/^#[0-9a-f]{6}$/i.test(p.color)?p.color:'#dda1b6';
       b(x,z,.08,.08,.20,.14*stage,'#5d8654');b(x-.10,z,.25,.13,.24+.06*stage,.08,'#7fa168');
       if(stage>=2)b(x+.1,z,.23,.13,.28+.06*stage,.08,'#81a56c');
-      if(stage===3){b(x,z,.26,.26,.59,.13,color);b(x,z,.10,.10,.72,.045,'#f4db83')}
+      if(stage===3){boxes.push({x,z,w:.26,d:.26,y:.59,h:.13,color});b(x,z,.10,.10,.72,.045,'#f4db83')}
     }
     sign('MOCHI FLOWERS',-7.4,6.32,.68,2.2,.30);
     for(const d of (environment.decor||[]).slice(0,4)){
@@ -193,10 +194,11 @@
     const artworks=[];
     window.MochiDistricts.geometry({b,sign,bench,flowerPot,lantern,roofs,trees,colliders,artworks,environment});
     window.MochiTravel?.geometry({b,sign,bench,flowerPot,lantern,roofs,trees,colliders,artworks,environment});
+    window.MochiGrowth?.geometry({b,sign,roofs,trees,colliders,ovals,environment});
     if(environment.season==='winter'){
       for(const r of roofs){b(r.x,r.z,r.w*.94,r.d*.95,r.y-.015,.06,'#d7e5df')}
     }
-    return {boxes,roofs,signs,trees,colliders,wheels,artworks};
+    return {boxes,roofs,signs,trees,colliders,wheels,artworks,ovals};
   }
   window.mochiDuckAnatomy=()=>{
     const parts=[],add=(x,y,z,rx,ry,rz,color,detail='body')=>parts.push({x,y,z,rx,ry,rz,color,detail});

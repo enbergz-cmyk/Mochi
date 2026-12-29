@@ -2,7 +2,7 @@
  * Visiting with the viewer's camera does not modify Mochi's saved visits. */
 (function(root){
   'use strict';
-  const limit=29, places={
+  const limit=41, places={
     square:{name:'Village Square',sv:'Torget',icon:'🏘️',pos:[4.5,6.3],view:[4.5,9.3],map:[4.5,6.3],desc:'Vänner och gemensamma projekt.'},
     shop:{name:'East Market',sv:'Östra marknaden',icon:'🛍️',pos:[24,-3.65],view:[24,0.2],map:[24,-5.5],desc:'Mochis butik har egen torgplats och fri sikt.',discover:'The little market square and its striped awnings.',discoverSv:'Marknadstorgets randiga markiser.'},
     forest:{name:'Willow Woods',sv:'Pilskogen',icon:'🌳',pos:[-24,10.2],view:[-24,13.7],map:[-24,8],desc:'Skogsstig, bäck, träbro och rastplats.',discover:'A wooden bridge over a quiet brook.',discoverSv:'En träbro över en stilla bäck.'},
